@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace KeyboardKnob;
 
@@ -6,6 +7,7 @@ public enum Gesture { Press, Counterclockwise, Clockwise }
 public enum MediaAction { PlayPause, Previous, Next, VolumeDown, Mute, VolumeUp }
 public enum KnobGesture { SinglePress, DoublePress, TurnRight, TurnLeft, LongPress }
 public enum ActionKind { None, PlayPause, Next, Previous, VolumeUp, VolumeDown, Mute, RunFile }
+public enum SignalSource { Keyboard, Consumer }
 public sealed record ActionBinding(ActionKind Kind, string? File = null, string? Arguments = null)
 {
     public MediaAction? Media => Kind switch
@@ -28,9 +30,11 @@ public sealed record AppTarget(string ProcessName, string Label, string? MediaId
 
 public sealed record KnobSignal(ushort VirtualKey, ushort ScanCode, ushort Extended, string Device)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public SignalSource Source { get; init; }
     public bool HasDevice => !string.IsNullOrEmpty(Device);
 
-    public bool Matches(KnobSignal other) => VirtualKey == other.VirtualKey && Extended == other.Extended &&
+    public bool Matches(KnobSignal other) => Source == other.Source && VirtualKey == other.VirtualKey && Extended == other.Extended &&
         (!HasDevice || !other.HasDevice || ScanCode == other.ScanCode &&
             StringComparer.OrdinalIgnoreCase.Equals(Device, other.Device));
 

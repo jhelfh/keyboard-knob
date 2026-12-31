@@ -17,7 +17,7 @@ Keyboard Knob turns a keyboard's rotary encoder into a controller for one app. U
 ## Quick start
 
 1. Download the [latest Windows x64 ZIP](https://github.com/jhelfh/keyboard-knob/releases/latest) and extract it to a writable folder. Run `KeyboardKnob.Desktop.exe`. No installer or separate .NET runtime is required.
-2. Under **Signal Map**, click **Capture** in each row and do the matching motion: press the knob, turn left, turn right. If your keyboard's default controls are reserved by Windows, use VIA or the manufacturer's tool to map the three inputs to unused keys, such as `F13`–`F15`, then capture them again.
+2. Under **Signal Map**, click **Capture** in each row and do the matching motion: press the knob, turn left, turn right. Try the stock bindings first. The app can read supported HID Consumer Control buttons, such as Mute, directly from the keyboard without VIA.
 3. In **Target App**, pick the running desktop app you want to control. If it's not listed, start it first and click **Refresh**.
 4. Choose a preset under **Gesture Actions** or set the five actions yourself, then click **Save Profile**. Close the window to keep the bindings active in the tray. To stop the app completely, choose **Exit** from its tray menu.
 
@@ -36,7 +36,7 @@ To make your own preset, set the five action rows and click **Save as Preset**. 
 ## Compatibility
 
 - **System:** Windows 11 x64. The wired Royal Kludge **RK R87 Pro** has been tested. Other keyboards can work if the knob emits three distinct Windows key signals that can be registered globally; other models have not been verified yet.
-- **Input:** Rebindable knobs can use `F13`–`F24`. Dedicated media keys work only if Windows lets the app register them. Global hotkeys are keyed by the virtual key: a second keyboard sending the same key can also trigger the action.
+- **Input:** Standard HID Consumer Control button reports can bind Mute, Volume Down/Up, Previous/Next Track, Stop, and Play/Pause directly. If Windows also handles the original media command, it may still toggle system mute or change system volume; the app shows a warning for such bindings. Long press needs hardware that reports separate press and release events. Rebindable knobs can also use `F13`–`F24`. Unlike device-specific HID bindings, keyboard hotkeys are keyed by the virtual key, so another keyboard sending the same key can trigger the action too.
 - **Apps:** Track and playback commands require a controllable [Windows media session](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager). Per-app volume and mute use [Windows Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nn-audioclient-isimpleaudiovolume) and require an audio session. Spotify desktop has been tested. A closed target is not launched by media or volume actions.
 
 ## Appearance

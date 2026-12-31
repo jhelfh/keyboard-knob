@@ -39,6 +39,7 @@ internal static class Program
                 if (args is ["--readme-preview", var readmeFile]) { SavePreview(store, readmeFile, readme: true); return 0; }
                 if (args is ["--sakura-preview", var sakuraFile]) { SavePreview(store, sakuraFile, readme: true, sakura: true); return 0; }
                 TestPresses();
+                TestConsumerInput(store);
                 TestPresets(directory);
                 TestUserPresets(directory);
                 TestPortableFolder(directory);
@@ -73,6 +74,37 @@ internal static class Program
         Check(gate.Tick(5600) == null, "calibration or pause clears queued click");
         Check(CustomActionRunner.IsSupportedFile(@"C:\Tools\action.ps1") && CustomActionRunner.IsSupportedFile(@"C:\Tools\action.exe"), "local supported custom files");
         Check(!CustomActionRunner.IsSupportedFile(@"C:\Tools\action.vbs") && !CustomActionRunner.IsSupportedFile(@"\\example\share\app.exe"), "wrong extension and remote path rejected");
+    }
+
+    private static void TestConsumerInput(ProfileStore store)
+    {
+        var input = new ConsumerInput();
+        Check(input.Update(1, 1, [0xE2]).SequenceEqual(new[] { ((ushort)0xAD, true) }), "stock HID Mute yields a key down");
+        Check(input.Update(1, 1, [0xE2]).Length == 0, "holding Mute does not create repeats");
+        Check(input.Update(1, 2, []).Length == 0, "an unrelated report ID does not release Mute");
+        Check(input.Update(2, 1, [0xE9]).SequenceEqual(new[] { ((ushort)0xAF, true) }), "unrelated device emits its own edge");
+        Check(input.Update(1, 1, []).SequenceEqual(new[] { ((ushort)0xAD, false) }), "empty report yields Mute key up");
+        Check(input.Update(1, 1, [0xE2]).Length == 1, "next press is accepted");
+        input.RemoveDevice(1);
+        Check(input.Update(1, 1, [0xE2]).Length == 1 && input.Update(2, 1, [0xE9]).Length == 0, "disconnect clears only that device");
+        Check(input.Update(3, 5, [0x22]).Length == 0, "unrelated consumer usages are ignored");
+
+        var key = new KnobSignal(0xAD, 0, 0, "mock-keyboard");
+        var raw = key with { Source = SignalSource.Consumer };
+        var profile = new KnobProfile();
+        Check(profile.TryAssign(Gesture.Press, raw, out _), "raw Mute can be captured without remapping");
+        Check(profile.Recognize(key) == null && profile.Recognize(raw with { Device = "other" }) == null &&
+            profile.Recognize(raw) == Gesture.Press, "HID binding is isolated to the captured device and input path");
+        var local = new ProfileStore(Path.Combine(store.DataDirectory, "consumer", "profile.json"));
+        local.Save(profile);
+        Check(local.Load().Recognize(raw) == Gesture.Press, "portable profile remembers the HID source");
+        profile.Signals[Gesture.Press] = key;
+        local.Save(profile);
+        Check(!File.ReadAllText(Path.Combine(local.DataDirectory, "profile.json")).Contains("\"Source\"") &&
+            local.Load().Recognize(key) == Gesture.Press, "legacy profiles keep their original keyboard format and behavior");
+
+        using var hotkeys = new GlobalHotkeys(_ => { });
+        using var receiver = new RawConsumerInput(hotkeys.Window, background: true, (_, _) => { });
     }
 
     private static void TestCustomLaunch(string directory)

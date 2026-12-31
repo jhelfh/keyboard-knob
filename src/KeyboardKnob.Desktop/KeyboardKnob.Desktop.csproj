@@ -6,10 +6,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>KeyboardKnob</RootNamespace>
-    <Version>0.4.2</Version>
+    <Version>0.4.3</Version>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="KeyboardKnob.Smoke" />
     <AvaloniaResource Include="Assets/AppIcon.ico" />
     <AvaloniaResource Include="Assets/SakuraMiku.jpg" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />

@@ -21,6 +21,7 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<AppTarget> _availableTargets = [];
     private IReadOnlyList<UserActionPreset> _userPresets = [];
     private RawKeyboard? _keyboard;
+    private RawConsumerInput? _consumerCapture;
     private CalibrationKeyboardHook? _hook;
     private Gesture? _armed;
     private int _captureVersion;
@@ -65,7 +66,12 @@ public sealed partial class MainWindow : Window
         ApplyLocale();
         if (_nativeCapture && OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } handle)
         {
-            try { _keyboard = new RawKeyboard(handle, CaptureSignal); }
+            try { _keyboard = new RawKeyboard(handle, signal =>
+            {
+                if (_consumerCapture != null && signal.VirtualKey is >= 0xAD and <= 0xB3)
+                    _ = FinishFallbackAsync(signal, _captureVersion, 45);
+                else CaptureSignal(signal);
+            }); }
             catch (InvalidOperationException ex) { SetReadout(TextId.InputError, ex.Message); }
         }
         try { _profile = _store.Load(); }
@@ -89,10 +95,15 @@ public sealed partial class MainWindow : Window
         var fallbackAvailable = false;
         if (_nativeCapture && OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } handle)
         {
+            try { _consumerCapture = new RawConsumerInput(handle, background: false, (signal, down) =>
+            {
+                if (down) CaptureSignal(signal);
+            }); }
+            catch (InvalidOperationException ex) { SetStatus(TextId.InputError, ex.Message); }
             try { _hook = new CalibrationKeyboardHook(handle, ObserveFallback); fallbackAvailable = true; }
             catch (InvalidOperationException ex) { SetStatus(TextId.InputError, ex.Message); }
         }
-        if (_nativeCapture && _keyboard == null && !fallbackAvailable)
+        if (_nativeCapture && _keyboard == null && _consumerCapture == null && !fallbackAvailable)
         { CancelCapture(TextId.InputUnavailable); return; }
         UpdateSignals();
         SetReadout(TextId.WaitFor, gesture);
@@ -113,9 +124,9 @@ public sealed partial class MainWindow : Window
         return true;
     }
 
-    private async Task FinishFallbackAsync(KnobSignal signal, int version)
+    private async Task FinishFallbackAsync(KnobSignal signal, int version, int delay = 85)
     {
-        await Task.Delay(85).ConfigureAwait(false);
+        await Task.Delay(delay).ConfigureAwait(false);
         Dispatcher.UIThread.Post(() =>
         {
             if (!_closed && _armed != null && version == _captureVersion) CaptureSignal(signal);
@@ -154,6 +165,8 @@ public sealed partial class MainWindow : Window
         _captureVersion++;
         _hook?.Dispose();
         _hook = null;
+        _consumerCapture?.Dispose();
+        _consumerCapture = null;
         if (wasArmed) CalibrationChanged?.Invoke(false);
     }
 
@@ -505,6 +518,7 @@ public sealed partial class MainWindow : Window
         var label = status.State switch
         {
             BackgroundState.Active => TextId.BackgroundOn,
+            BackgroundState.ActiveConsumer => TextId.BackgroundConsumer,
             BackgroundState.Paused => TextId.BackgroundPaused,
             BackgroundState.Calibrating => TextId.BackgroundCalibrating,
             BackgroundState.Incomplete => TextId.BackgroundIncomplete,

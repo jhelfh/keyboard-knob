@@ -6,10 +6,11 @@ internal sealed class GlobalHotkeys : IDisposable
 {
     private const uint HotkeyMessage = 0x0312;
     private const uint NoRepeat = 0x4000;
-    private readonly Dictionary<int, Gesture> _registered = new();
+    private readonly Dictionary<int, Gesture?> _registered = new();
     private readonly SubclassProc _callback;
     private readonly Action<Gesture> _onHotkey;
     private nint _handle;
+    public nint Window => _handle;
 
     public GlobalHotkeys(Action<Gesture> onHotkey)
     {
@@ -33,11 +34,13 @@ internal sealed class GlobalHotkeys : IDisposable
             int id = (int)gesture + 1;
             if (!RegisterHotKey(_handle, id, gesture == Gesture.Press ? NoRepeat : 0, signal.VirtualKey))
             {
+                // Raw HID still works without this best-effort reservation of the translated media key.
+                if (signal.Source == SignalSource.Consumer) continue;
                 Clear();
                 conflict = signal;
                 return false;
             }
-            _registered[id] = gesture;
+            _registered[id] = signal.Source == SignalSource.Consumer ? null : gesture;
         }
         conflict = null;
         return true;
@@ -53,7 +56,7 @@ internal sealed class GlobalHotkeys : IDisposable
     {
         if (message == HotkeyMessage && _registered.TryGetValue((int)wparam, out var gesture))
         {
-            try { _onHotkey(gesture); }
+            try { if (gesture is { } key) _onHotkey(key); }
             catch { /* Do not unwind a managed exception into Win32. */ }
             return 0;
         }

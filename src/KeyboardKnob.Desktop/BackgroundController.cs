@@ -5,7 +5,7 @@ using Avalonia.Threading;
 
 namespace KeyboardKnob;
 
-internal enum BackgroundState { Active, Paused, Calibrating, Incomplete, Unsupported, Conflict, Error, Exited }
+internal enum BackgroundState { Active, ActiveConsumer, Paused, Calibrating, Incomplete, Unsupported, Conflict, Error, Exited }
 internal sealed record BackgroundStatus(BackgroundState State, string? Detail = null);
 
 internal sealed class BackgroundController : IDisposable
@@ -18,6 +18,8 @@ internal sealed class BackgroundController : IDisposable
     private readonly DispatcherTimer _timer;
     private readonly Queue<(AppTarget? Target, ActionBinding Binding)> _queue = new();
     private KnobProfile? _profile;
+    private RawConsumerInput? _consumer;
+    private IReadOnlyDictionary<Gesture, KnobSignal>? _consumerBindings;
     private ushort _pressVirtualKey;
     private bool _busy, _calibrating, _disposed;
     private int _calibrationVersion;
@@ -77,19 +79,58 @@ internal sealed class BackgroundController : IDisposable
             { Report(new(BackgroundState.Incomplete)); return; }
             var requiredSignals = needed.ToDictionary(g => g, g => profile.Signals[g]);
             var signals = requiredSignals.Values.ToArray();
-            var unsupported = signals.FirstOrDefault(signal => signal.VirtualKey is not (>= 0x7C and <= 0x87 or >= 0xAD and <= 0xB3));
+            var unsupported = signals.FirstOrDefault(signal => signal.Source switch
+            {
+                SignalSource.Keyboard => signal.VirtualKey is not (>= 0x7C and <= 0x87 or >= 0xAD and <= 0xB3),
+                SignalSource.Consumer => !signal.HasDevice || signal.VirtualKey is not (>= 0xAD and <= 0xB3),
+                _ => true
+            });
             if (unsupported != null) { Report(new(BackgroundState.Unsupported, unsupported.Label)); return; }
             if (signals.Select(sig => sig.VirtualKey).Distinct().Count() != signals.Length)
             { Report(new(BackgroundState.Conflict, string.Join(" / ", signals.Select(signal => signal.Label)))); return; }
             if (!_hotkeys.TryRegister(requiredSignals, out var conflict))
             { Report(new(BackgroundState.Conflict, conflict?.Label)); return; }
+            var consumer = requiredSignals.Where(binding => binding.Value.Source == SignalSource.Consumer)
+                .ToDictionary(binding => binding.Key, binding => binding.Value);
+            if (consumer.Count != 0)
+            {
+                _consumer = new RawConsumerInput(_hotkeys.Window, background: true, OnConsumerEdge, OnConsumerDisconnect);
+                _consumerBindings = consumer;
+            }
             _profile = profile;
-            _pressVirtualKey = requiredSignals.TryGetValue(Gesture.Press, out var pressSignal) ? pressSignal.VirtualKey : (ushort)0;
-            if (_pressVirtualKey != 0) _timer.Start();
-            Report(new(BackgroundState.Active, profile.Target?.ProcessName ?? "CUSTOM"));
+            if (requiredSignals.TryGetValue(Gesture.Press, out var pressSignal))
+            {
+                _pressVirtualKey = pressSignal.Source == SignalSource.Keyboard ? pressSignal.VirtualKey : (ushort)0;
+                _timer.Start();
+            }
+            Report(new(consumer.Count != 0 ? BackgroundState.ActiveConsumer : BackgroundState.Active, profile.Target?.ProcessName ?? "CUSTOM"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
-        { Report(new(BackgroundState.Error, ex.Message)); }
+        { StopHandling(); Report(new(BackgroundState.Error, ex.Message)); }
+    }
+
+    private void OnConsumerEdge(KnobSignal signal, bool down)
+    {
+        if (_profile == null || _consumerBindings == null) return;
+        foreach (var (gesture, binding) in _consumerBindings)
+        {
+            if (!binding.Matches(signal)) continue;
+            if (gesture == Gesture.Press)
+            {
+                var now = _clock.ElapsedMilliseconds;
+                var recognized = down ? _presses.KeyDown(now) : _presses.KeyUp(now);
+                if (recognized is { } action) Queue(action);
+            }
+            else if (down) Queue(gesture == Gesture.Counterclockwise ? KnobGesture.TurnLeft : KnobGesture.TurnRight);
+            break;
+        }
+    }
+
+    private void OnConsumerDisconnect(string device)
+    {
+        if (_consumerBindings != null && _consumerBindings.TryGetValue(Gesture.Press, out var signal) &&
+            StringComparer.OrdinalIgnoreCase.Equals(device, signal.Device))
+            _presses.Reset();
     }
 
     private void OnHotkey(Gesture gesture)
@@ -109,7 +150,7 @@ internal sealed class BackgroundController : IDisposable
     private void PollPress()
     {
         var now = _clock.ElapsedMilliseconds;
-        if (_presses.IsDown && (GetAsyncKeyState(_pressVirtualKey) & 0x8000) == 0 && _presses.KeyUp(now) is { } released)
+        if (_pressVirtualKey != 0 && _presses.IsDown && (GetAsyncKeyState(_pressVirtualKey) & 0x8000) == 0 && _presses.KeyUp(now) is { } released)
             Queue(released);
         if (_presses.Tick(now) is { } due) Queue(due);
     }
@@ -148,6 +189,9 @@ internal sealed class BackgroundController : IDisposable
     private void StopHandling()
     {
         _profile = null;
+        _consumer?.Dispose();
+        _consumer = null;
+        _consumerBindings = null;
         _pressVirtualKey = 0;
         _timer.Stop();
         _presses.Reset();

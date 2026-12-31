@@ -13,7 +13,7 @@ internal enum TextId
     CaptureTimeout, FocusLost, Cancelled, CaptureIdle, Captured, DeviceInput, DeviceUnknown, CapturedStatus,
     Seen, UnsupportedKey, Duplicate, TargetListError, SelectedTarget, Saved, SaveError, ActionError,
     NoTarget, NoStream, AudioUpdated, NoMedia, Ambiguous, Unavailable, Declined, ActionSent,
-    BackgroundOn, BackgroundPaused, BackgroundCalibrating, BackgroundIncomplete, BackgroundUnsupported,
+    BackgroundOn, BackgroundConsumer, BackgroundPaused, BackgroundCalibrating, BackgroundIncomplete, BackgroundUnsupported,
     BackgroundConflict, BackgroundError, BackgroundExited, TrayOpen, TrayPause, TrayResume, TrayExit,
     GestureSection, GestureHint, SingleClick, DoubleClick, LongClick, NoAction, RunFile, ConfigureFile,
     FileTitle, FilePath, FileArguments, FileHint, BrowseFile, ConfirmFile, CancelFile, InvalidFile, ConfigureBeforeSave, ActionSelected,
@@ -91,6 +91,8 @@ internal sealed class Locale(UiLanguage language)
 
     private static readonly Dictionary<TextId, (string En, string Ru)> Strings = new()
     {
+        [TextId.BackgroundConsumer] = ("BACKGROUND ON / {0} / Windows may also apply the original media action",
+            "ФОН ВКЛ / {0} / Windows может также выполнить штатную медиакоманду"),
         [TextId.Theme] = ("Theme", "Тема"),
         [TextId.ThemeTerminal] = ("Terminal Green", "Зелёный терминал"),
         [TextId.ThemeGraphite] = ("Graphite (dark)", "Графит (тёмная)"),
