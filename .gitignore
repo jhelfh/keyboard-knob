@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+artifacts/
+TestResults/
+*.user
+**/data/profile.json
+**/data/language.txt
+**/data/background-status.json
+**/data/presets.json
+**/data/scripts/

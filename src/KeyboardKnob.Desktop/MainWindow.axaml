@@ -1,0 +1,143 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="KeyboardKnob.MainWindow" Title="KEYBOARD KNOB // CONFIGURATOR"
+        Width="848" Height="750" MinWidth="615" MinHeight="500"
+        WindowStartupLocation="CenterScreen" Background="#081009"
+        Foreground="#BDF4B7" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="14">
+  <Window.Styles>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="#0C180E" />
+      <Setter Property="BorderBrush" Value="#315438" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="18,12" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="Foreground" Value="#ADFF9E" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.dim">
+      <Setter Property="Foreground" Value="#8FAF92" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Background" Value="#112817" />
+      <Setter Property="BorderBrush" Value="#45734B" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="11,7" />
+      <Setter Property="Foreground" Value="#C9FFC1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#264A28" />
+      <Setter Property="BorderBrush" Value="#A3F49A" />
+      <Setter Property="Foreground" Value="#D9FFD2" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#A3F49A" />
+      <Setter Property="Foreground" Value="#0C190D" />
+      <Setter Property="BorderBrush" Value="#A3F49A" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="#101E12" />
+      <Setter Property="BorderBrush" Value="#45734B" />
+      <Setter Property="Foreground" Value="#C9FFC1" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="25,18,25,14" Spacing="11">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" x:Name="HeaderText" Classes="dim" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Top">
+            <Border Background="#142C17" Padding="7,3" VerticalAlignment="Center">
+              <TextBlock Text="WIN // 01" Foreground="#ADFF9E" FontSize="12" />
+            </Border>
+            <Button x:Name="RussianButton" AutomationProperties.AutomationId="RussianButton" Content="RU" Tag="Russian" Click="Language_Click" Padding="6,3" FontSize="12" />
+            <Button x:Name="EnglishButton" AutomationProperties.AutomationId="EnglishButton" Content="EN" Tag="English" Click="Language_Click" Padding="6,3" FontSize="12" />
+          </StackPanel>
+          <TextBlock Grid.Row="1" Text="KEYBOARD KNOB_" FontSize="34" FontWeight="Bold" Foreground="#ADFF9E" Margin="0,2,0,0" />
+          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="SubtitleText" Classes="dim" TextWrapping="Wrap" />
+        </Grid>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="7">
+            <TextBlock x:Name="SignalSection" Classes="section" />
+            <TextBlock x:Name="CaptureHintText" Classes="dim" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+              <TextBlock Grid.Row="0" x:Name="PressLabel" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" x:Name="LeftLabel" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="2" x:Name="RightLabel" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Grid.Row="0" x:Name="PressSignal" AutomationProperties.AutomationId="PressSignal" Classes="dim" Text="--" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" Grid.Row="1" x:Name="LeftSignal" AutomationProperties.AutomationId="LeftSignal" Classes="dim" Text="--" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" Grid.Row="2" x:Name="RightSignal" AutomationProperties.AutomationId="RightSignal" Classes="dim" Text="--" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="2" Grid.Row="0" x:Name="CapturePress" AutomationProperties.AutomationId="CapturePress" Content="[ CAPTURE ]" Tag="Press" Click="Capture_Click" />
+              <Button Grid.Column="2" Grid.Row="1" x:Name="CaptureLeft" AutomationProperties.AutomationId="CaptureLeft" Content="[ CAPTURE ]" Tag="Counterclockwise" Click="Capture_Click" />
+              <Button Grid.Column="2" Grid.Row="2" x:Name="CaptureRight" AutomationProperties.AutomationId="CaptureRight" Content="[ CAPTURE ]" Tag="Clockwise" Click="Capture_Click" />
+            </Grid>
+            <TextBlock x:Name="SignalReadout" Text="&gt; NO SIGNAL" Classes="dim" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="7">
+            <TextBlock x:Name="TargetSection" Classes="section" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <ComboBox x:Name="TargetPicker" PlaceholderText="SELECT A RUNNING APP" SelectionChanged="Target_Changed" />
+              <Button Grid.Column="1" x:Name="RefreshTargets" Content="[ REFRESH ]" Click="Refresh_Click" />
+            </Grid>
+            <TextBlock x:Name="TargetHintText" Classes="dim" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="7">
+            <TextBlock x:Name="GestureSection" Classes="section" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <ComboBox x:Name="PresetPicker" AutomationProperties.AutomationId="PresetPicker" SelectionChanged="Preset_Changed" />
+              <Button Grid.Column="1" x:Name="ApplyPresetButton" AutomationProperties.AutomationId="ApplyPresetButton" Click="ApplyPreset_Click" IsEnabled="False" />
+            </Grid>
+            <TextBlock x:Name="PresetHintText" Classes="dim" TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="5" LineSpacing="4">
+              <Button x:Name="SavePresetButton" AutomationProperties.AutomationId="SavePresetButton" Click="SavePreset_Click" />
+              <Button x:Name="UpdatePresetButton" Click="UpdatePreset_Click" IsEnabled="False" />
+              <Button x:Name="DeletePresetButton" Click="DeletePreset_Click" IsEnabled="False" />
+            </WrapPanel>
+            <TextBlock x:Name="GestureHint" Classes="dim" TextWrapping="Wrap" />
+            <StackPanel x:Name="GestureRows" Spacing="5" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="7">
+            <TextBlock x:Name="ActionSection" Classes="section" />
+            <WrapPanel x:Name="TestButtons" ItemSpacing="5" LineSpacing="4">
+              <Button Content="&lt;&lt; PREV" Tag="Previous" Click="Test_Click" />
+              <Button Content="PLAY / PAUSE" Tag="PlayPause" Click="Test_Click" />
+              <Button Content="NEXT &gt;&gt;" Tag="Next" Click="Test_Click" />
+              <Button Content="VOL -" Tag="VolumeDown" Click="Test_Click" />
+              <Button Content="MUTE" Tag="Mute" Click="Test_Click" />
+              <Button Content="VOL +" Tag="VolumeUp" Click="Test_Click" />
+            </WrapPanel>
+            <TextBlock x:Name="ActionHintText" Classes="dim" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="1" Background="#101F12" BorderThickness="0,1,0,0" BorderBrush="#315438" Padding="25,9">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+        <TextBlock x:Name="BackgroundStatusText" AutomationProperties.AutomationId="BackgroundStatusText" Classes="dim" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" x:Name="StatusText" Text="[ READY ]" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Grid.RowSpan="2" VerticalAlignment="Center" Spacing="4">
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="[ SAVE PROFILE ]" x:Name="SaveButton" Click="Save_Click" />
+          <Button HorizontalAlignment="Stretch" x:Name="OpenDataButton" AutomationProperties.AutomationId="OpenDataButton" Click="OpenData_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
