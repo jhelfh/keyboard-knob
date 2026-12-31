@@ -15,9 +15,6 @@ internal sealed class CustomActionDialog : Window
         Height = 278;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.Parse("#081009"));
-        Foreground = new SolidColorBrush(Color.Parse("#BDF4B7"));
-        FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace");
         var path = new TextBox { Text = existing.File, Watermark = @"C:\Tools\action.ps1" };
         var args = new TextBox { Text = existing.Arguments };
         var message = new TextBlock { Text = locale.Get(TextId.FileHint), TextWrapping = TextWrapping.Wrap };

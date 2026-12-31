@@ -148,6 +148,21 @@ public sealed class ProfileStore(string path)
 
     private string LanguagePath => Path.Combine(DataDirectory, "language.txt");
     private string PresetsPath => Path.Combine(DataDirectory, "presets.json");
+    private string AppearancePath => Path.Combine(DataDirectory, "theme.json");
+
+    internal Appearance LoadAppearance()
+    {
+        if (!File.Exists(AppearancePath)) return new();
+        try
+        {
+            var value = JsonSerializer.Deserialize<Appearance>(File.ReadAllText(AppearancePath), Options);
+            return value != null && Enum.IsDefined(value.Theme) && Appearance.TryNormalizeAccent(value.Accent, out var accent)
+                ? value with { Accent = accent, Font = Enum.IsDefined(value.Font) ? value.Font : ThemeFont.Default } : new();
+        }
+        catch (JsonException) { return new(); }
+    }
+
+    internal void SaveAppearance(Appearance value) => SaveText(AppearancePath, JsonSerializer.Serialize(value, Options));
 
     public IReadOnlyList<UserActionPreset> LoadPresets()
     {

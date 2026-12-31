@@ -17,9 +17,6 @@ internal sealed class PresetDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.Parse("#081009"));
-        Foreground = new SolidColorBrush(Color.Parse("#BDF4B7"));
-        FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace");
         var input = new TextBox { IsVisible = validateName != null, Watermark = locale.Get(TextId.PresetName), MaxLength = 48 };
         var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         var accept = new Button { Content = confirmLabel ?? locale.Get(TextId.ConfirmFile), IsDefault = true };

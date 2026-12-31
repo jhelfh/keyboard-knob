@@ -13,6 +13,8 @@ public sealed partial class MainWindow : Window
     private readonly ITargetActions _actions;
     private readonly ProfileStore _store;
     private KnobProfile _profile = new();
+    private Appearance _appearance = new();
+    private bool _sakura;
     private Locale _locale = new(UiLanguage.Russian);
     private UiMessage _status = new(TextId.Ready), _readout = new(TextId.NoSignal);
     private BackgroundStatus _backgroundStatus = new(BackgroundState.Incomplete);
@@ -50,6 +52,10 @@ public sealed partial class MainWindow : Window
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         ApplyLocale();
+        try { _appearance = _store.LoadAppearance(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.ThemeError, ex.Message); }
+        ApplyAppearance(_appearance);
+        SizeChanged += (_, e) => UpdateSakuraArt(e.NewSize.Width);
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -201,6 +207,7 @@ public sealed partial class MainWindow : Window
         ActionSection.Text = _locale.Get(TextId.ActionSection);
         ActionHintText.Text = "> " + _locale.Get(TextId.ActionHint);
         SaveButton.Content = _locale.Get(TextId.Save);
+        ThemeButton.Content = _locale.Get(TextId.Theme);
         OpenDataButton.Content = _locale.Get(TextId.DataFolder);
         ToolTip.SetTip(OpenDataButton, _store.DataDirectory);
         foreach (var button in TestButtons.Children.OfType<Button>())
@@ -223,6 +230,40 @@ public sealed partial class MainWindow : Window
         LanguageChanged?.Invoke(language);
         try { _store.SaveLanguage(language); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.LanguageError, ex.Message); }
+    }
+
+    private async void Theme_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new AppearanceDialog(_locale, _appearance, ApplyAppearance);
+            if (await dialog.ShowDialog<Appearance?>(this) is not { } selected || selected == _appearance) return;
+            _store.SaveAppearance(selected);
+            _appearance = selected;
+            SetStatus(TextId.ThemeSaved);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.ThemeError, ex.Message); }
+        finally { ApplyAppearance(_appearance); }
+    }
+
+    private void ApplyAppearance(Appearance appearance)
+    {
+        appearance.Apply(this);
+        _sakura = appearance.Theme == ThemeKind.Sakura;
+        UpdateSakuraArt(Bounds.Width > 0 ? Bounds.Width : Width);
+    }
+
+    private void UpdateSakuraArt(double width)
+    {
+        // The middle column keeps at least as much room as the normal editor requires.
+        LeftDecoration.IsVisible = RightDecoration.IsVisible = _sakura && width >= MinWidth + LeftDecoration.Width + RightDecoration.Width;
+        SakuraCredit.IsVisible = LeftDecoration.IsVisible;
+    }
+
+    private Task<T> ShowThemedDialog<T>(Window dialog)
+    {
+        _appearance.Apply(dialog);
+        return dialog.ShowDialog<T>(this);
     }
 
     private void UpdateTargets()
@@ -373,7 +414,7 @@ public sealed partial class MainWindow : Window
         var dialog = new PresetDialog(_locale, _locale.Get(TextId.PresetName), validateName: name =>
             !UserActionPreset.IsValidName(name) ? _locale.Get(TextId.PresetNameInvalid) :
             _userPresets.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? _locale.Get(TextId.PresetNameConflict) : null);
-        var input = await dialog.ShowDialog<string?>(this);
+        var input = await ShowThemedDialog<string?>(dialog);
         if (input == null) return;
         var preset = UserActionPreset.Capture(input, _profile);
         if (PersistPresets([.. _userPresets, preset], preset.Id)) SetStatus(TextId.PresetSaved, preset.Name);
@@ -384,7 +425,7 @@ public sealed partial class MainWindow : Window
         if (!_personalPresetsWritable || PresetPicker.SelectedItem is not PresetChoice { Personal: { } preset } || !ActionsReadyToSave()) return;
         var dialog = new PresetDialog(_locale, _locale.Get(TextId.PresetUpdate), _locale.Get(TextId.PresetConfirmUpdate, preset.Name),
             confirmLabel: _locale.Get(TextId.PresetUpdate));
-        if (await dialog.ShowDialog<string?>(this) == null) return;
+        if (await ShowThemedDialog<string?>(dialog) == null) return;
         if (PersistPresets(_userPresets.Select(p => p.Id == preset.Id ? p.Update(_profile) : p).ToArray(), preset.Id))
             SetStatus(TextId.PresetUpdated, preset.Name);
     }
@@ -394,7 +435,7 @@ public sealed partial class MainWindow : Window
         if (!_personalPresetsWritable || PresetPicker.SelectedItem is not PresetChoice { Personal: { } preset }) return;
         var dialog = new PresetDialog(_locale, _locale.Get(TextId.PresetDelete), _locale.Get(TextId.PresetConfirmRemove, preset.Name),
             confirmLabel: _locale.Get(TextId.PresetDelete));
-        if (await dialog.ShowDialog<string?>(this) == null) return;
+        if (await ShowThemedDialog<string?>(dialog) == null) return;
         if (PersistPresets(_userPresets.Where(p => p.Id != preset.Id).ToArray(), null)) SetStatus(TextId.PresetRemoved, preset.Name);
     }
 
@@ -440,7 +481,7 @@ public sealed partial class MainWindow : Window
             {
                 if (_profile.ActionFor(gesture) is not { Kind: ActionKind.RunFile } current) return;
                 var dialog = new CustomActionDialog(_locale, current with { File = _store.ResolveActionFile(current.File) });
-                var binding = await dialog.ShowDialog<ActionBinding?>(this);
+                var binding = await ShowThemedDialog<ActionBinding?>(dialog);
                 if (binding == null) return;
                 _profile.Actions[gesture] = binding with { File = _store.StoreActionFile(binding.File!) };
                 ToolTip.SetTip(configure, binding.File);
@@ -490,7 +531,7 @@ public sealed partial class MainWindow : Window
         var title = _locale.Get(TextId.TestCustomTitle);
         var dialog = new PresetDialog(_locale, title, _locale.Get(TextId.TestCustomConfirm, file, binding.Arguments ?? ""),
             confirmLabel: _locale.Get(TextId.RunFile));
-        if (await dialog.ShowDialog<string?>(this) == null) return;
+        if (await ShowThemedDialog<string?>(dialog) == null) return;
         try
         {
             CustomActionRunner.Launch(binding with { File = file });

@@ -3,7 +3,10 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using KeyboardKnob;
 
 internal static class Program
@@ -34,6 +37,7 @@ internal static class Program
                 var store = new ProfileStore(Path.Combine(directory, "profile.json"));
                 if (args is ["--preview", var file]) { SavePreview(store, file); return 0; }
                 if (args is ["--readme-preview", var readmeFile]) { SavePreview(store, readmeFile, readme: true); return 0; }
+                if (args is ["--sakura-preview", var sakuraFile]) { SavePreview(store, sakuraFile, readme: true, sakura: true); return 0; }
                 TestPresses();
                 TestPresets(directory);
                 TestUserPresets(directory);
@@ -42,7 +46,7 @@ internal static class Program
                 TestEditor(store);
             }
             finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
-            Console.WriteLine("PASS: built-in and personal presets, portable profile relocation, gesture tests, click classification, local program launch, capture, target selection, localization and profiles.");
+            Console.WriteLine("PASS: theme preview, swatches, color picker, font selection, cancellation, reset and persistence; built-in and personal presets, portable profile relocation, gestures, local program launch, capture, target selection, localization and profiles.");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
@@ -244,6 +248,7 @@ internal static class Program
             testHold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(fake.Calls.Count == 2 && fake.Calls.Last() == (fake.Spotify, MediaAction.VolumeUp), "gesture test uses draft assignment and selected app");
             Check(store.Load().ActionFor(KnobGesture.LongPress).Kind == ActionKind.Previous, "personal preset test doesn't save a draft");
+            TestAppearance(w, store, fake);
         }
         finally { w.Close(); }
 
@@ -258,6 +263,99 @@ internal static class Program
             Check(offline.FindControl<TextBlock>("PressSignal")!.Text == "[ F22 ]", "saved signal loaded");
         }
         finally { offline.Close(); }
+    }
+
+    private static void TestAppearance(MainWindow window, ProfileStore store, FakeActions actions)
+    {
+        var themePath = Path.Combine(store.DataDirectory, "theme.json");
+        var profilePath = Path.Combine(store.DataDirectory, "profile.json");
+        var profile = File.ReadAllText(profilePath);
+        var original = ((ISolidColorBrush)window.Background!).Color;
+        var themeButton = window.FindControl<Button>("ThemeButton")!;
+        Window Open()
+        {
+            themeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            return window.OwnedWindows.Single();
+        }
+        static T Part<T>(Window dialog, string id) where T : Control => dialog.GetVisualDescendants().OfType<T>()
+            .Single(control => AutomationProperties.GetAutomationId(control) == id);
+        static void Click(Window dialog, string id)
+        {
+            Part<Button>(dialog, id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Check(original == Color.Parse("#081009") && !File.Exists(themePath), "green default does not write settings");
+        var dialog = Open();
+        Part<ComboBox>(dialog, "ThemePicker").SelectedIndex = 2;
+        Dispatcher.UIThread.RunJobs();
+        Check(window.ActualThemeVariant == ThemeVariant.Light && dialog.ActualThemeVariant == ThemeVariant.Light &&
+            ((ISolidColorBrush)window.Background!).Color != original, "light appears live in both windows");
+        Check(Part<ColorPicker>(dialog, "ThemeColorPicker").Color == Color.Parse("#315CA8"), "new theme updates default color in picker");
+        Click(dialog, "ThemeSwatch_FF9FD3");
+        var fonts = Part<ComboBox>(dialog, "ThemeFont");
+        fonts.SelectedItem = "Georgia";
+        Dispatcher.UIThread.RunJobs();
+        Check(window.FontFamily.Name == "Georgia" && Part<ColorPicker>(dialog, "ThemeColorPicker").Color == Color.Parse("#FF9FD3") &&
+            window.Resources["KnobFill"] is ISolidColorBrush pink && pink.Color == Color.Parse("#FF9FD3"), "font and swatch preview without typing");
+        Click(dialog, "ThemeDefaultAccent");
+        Check(window.FontFamily.Name == "Georgia" && Part<ColorPicker>(dialog, "ThemeColorPicker").Color == Color.Parse("#315CA8"),
+            "restoring theme color does not reset the font");
+        Click(dialog, "ThemeCancel");
+        Check(window.ActualThemeVariant == ThemeVariant.Dark && ((ISolidColorBrush)window.Background!).Color == original &&
+            window.FontFamily.Name != "Georgia" && !File.Exists(themePath), "cancel restores prior theme, accent and font without saving");
+
+        dialog = Open();
+        Part<ComboBox>(dialog, "ThemePicker").SelectedIndex = 2;
+        Part<ComboBox>(dialog, "ThemeFont").SelectedItem = "Verdana";
+        Part<ColorPicker>(dialog, "ThemeColorPicker").Color = Color.Parse("#B49AFF");
+        Dispatcher.UIThread.RunJobs();
+        Click(dialog, "ThemeApply");
+        Check(File.ReadAllText(themePath).Contains("#B49AFF") && File.ReadAllText(profilePath) == profile, "accent is canonical and profile is untouched");
+        var reopened = new MainWindow(actions, store);
+        Check(reopened.RequestedThemeVariant == ThemeVariant.Light && reopened.Resources["KnobFill"] is ISolidColorBrush fill &&
+            fill.Color == Color.Parse("#B49AFF") && reopened.FontFamily.Name == "Verdana", "saved theme and font load in a new editor");
+        reopened.Close();
+
+        dialog = Open();
+        Part<ComboBox>(dialog, "ThemePicker").SelectedIndex = 4;
+        Dispatcher.UIThread.RunJobs();
+        var left = window.FindControl<SakuraArt>("LeftDecoration")!;
+        var right = window.FindControl<SakuraArt>("RightDecoration")!;
+        Check(left.IsVisible && right.IsVisible && !left.Alternate && right.Alternate &&
+            !left.IsHitTestVisible && !right.IsHitTestVisible, "Sakura shows a full image and a passive close-up");
+        Check(left.FindControl<Image>("FullArtwork")?.Source != null && right.FindControl<Image>("CloseupArtwork")?.Source != null &&
+            window.FindControl<HyperlinkButton>("SakuraCredit") is { IsVisible: true, NavigateUri.Host: "creativecommons.org" },
+            "both Miku views load and show a clickable license credit");
+        Click(dialog, "ThemeApply");
+        window.Width = 680;
+        WaitUntil(() => window.Bounds.Width < 700);
+        Check(!left.IsVisible && !right.IsVisible && !window.FindControl<HyperlinkButton>("SakuraCredit")!.IsVisible &&
+            ((ISolidColorBrush)window.Background!).Color == Color.Parse("#240F23"),
+            "narrow editor keeps Sakura colors but hides the portraits");
+        window.Width = 848;
+        WaitUntil(() => window.Bounds.Width > 840);
+        Check(left.IsVisible && right.IsVisible, "widening editor restores portraits");
+        var sakura = new MainWindow(actions, store);
+        Check(sakura.FindControl<SakuraArt>("RightDecoration")!.IsVisible, "Sakura portraits restore on new editor");
+        sakura.Close();
+
+        dialog = Open();
+        Click(dialog, "ThemeReset");
+        Check(((ISolidColorBrush)window.Background!).Color == original && window.FontFamily.Name != "Verdana" && !left.IsVisible && !right.IsVisible,
+            "reset previews original green and font without portraits");
+        Click(dialog, "ThemeApply");
+        Check(window.ActualThemeVariant == ThemeVariant.Dark && File.ReadAllText(themePath).Contains("null"), "reset clears the custom accent");
+        File.WriteAllText(themePath, """{"Theme":4,"Accent":"#F8798B"}""");
+        var legacy = new MainWindow(actions, store);
+        Check(legacy.FontFamily.Name == "Segoe UI" && legacy.Resources["KnobFill"] is ISolidColorBrush legacyFill &&
+            legacyFill.Color == Color.Parse("#F8798B"), "theme files without fonts keep the palette and use the original default");
+        legacy.Close();
+        File.WriteAllText(themePath, "{broken");
+        var fallback = new MainWindow(actions, store);
+        Check(((ISolidColorBrush)fallback.Background!).Color == original, "malformed theme file falls back to green");
+        fallback.Close();
     }
 
     private static async Task LiveSpotify()
@@ -278,7 +376,7 @@ internal static class Program
         Console.WriteLine($"Updated {result.AudioSessions} audio session(s).");
     }
 
-    private static void SavePreview(ProfileStore store, string path, bool readme = false)
+    private static void SavePreview(ProfileStore store, string path, bool readme = false, bool sakura = false)
     {
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions
         {
@@ -295,6 +393,7 @@ internal static class Program
             store.SaveLanguage(UiLanguage.English);
         }
         store.Save(profile);
+        if (sakura) File.WriteAllText(Path.Combine(store.DataDirectory, "theme.json"), """{"Theme":4,"Accent":null}""");
         var w = new MainWindow(fake, store);
         if (readme) w.Height = 905;
         w.Show();

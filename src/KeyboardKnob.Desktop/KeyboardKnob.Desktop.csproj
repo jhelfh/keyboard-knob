@@ -6,12 +6,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>KeyboardKnob</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.4.2</Version>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/AppIcon.ico" />
+    <AvaloniaResource Include="Assets/SakuraMiku.jpg" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.24" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
   </ItemGroup>
 </Project>

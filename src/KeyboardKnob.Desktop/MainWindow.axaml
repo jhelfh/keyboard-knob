@@ -1,67 +1,75 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:knob="using:KeyboardKnob"
         x:Class="KeyboardKnob.MainWindow" Title="KEYBOARD KNOB // CONFIGURATOR"
         Width="848" Height="750" MinWidth="615" MinHeight="500"
-        WindowStartupLocation="CenterScreen" Background="#081009"
-        Foreground="#BDF4B7" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="14">
+        WindowStartupLocation="CenterScreen" FontSize="14">
   <Window.Styles>
     <Style Selector="Border.panel">
-      <Setter Property="Background" Value="#0C180E" />
-      <Setter Property="BorderBrush" Value="#315438" />
+      <Setter Property="Background" Value="{DynamicResource KnobPanel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KnobBorder}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="18,12" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KnobCorner}" />
     </Style>
     <Style Selector="TextBlock.section">
-      <Setter Property="Foreground" Value="#ADFF9E" />
+      <Setter Property="Foreground" Value="{DynamicResource KnobAccent}" />
       <Setter Property="FontSize" Value="16" />
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="TextBlock.dim">
-      <Setter Property="Foreground" Value="#8FAF92" />
+      <Setter Property="Foreground" Value="{DynamicResource KnobDim}" />
     </Style>
     <Style Selector="Button">
-      <Setter Property="Background" Value="#112817" />
-      <Setter Property="BorderBrush" Value="#45734B" />
+      <Setter Property="Background" Value="{DynamicResource KnobButton}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KnobEdge}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KnobCorner}" />
       <Setter Property="Padding" Value="11,7" />
-      <Setter Property="Foreground" Value="#C9FFC1" />
+      <Setter Property="Foreground" Value="{DynamicResource KnobButtonText}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#264A28" />
-      <Setter Property="BorderBrush" Value="#A3F49A" />
-      <Setter Property="Foreground" Value="#D9FFD2" />
+      <Setter Property="Background" Value="{DynamicResource KnobHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KnobAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource KnobButtonText}" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#A3F49A" />
-      <Setter Property="Foreground" Value="#0C190D" />
-      <Setter Property="BorderBrush" Value="#A3F49A" />
+      <Setter Property="Background" Value="{DynamicResource KnobFill}" />
+      <Setter Property="Foreground" Value="{DynamicResource KnobActiveText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KnobFill}" />
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="ComboBox">
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Background" Value="#101E12" />
-      <Setter Property="BorderBrush" Value="#45734B" />
-      <Setter Property="Foreground" Value="#C9FFC1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KnobCorner}" />
+      <Setter Property="Background" Value="{DynamicResource KnobField}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KnobEdge}" />
+      <Setter Property="Foreground" Value="{DynamicResource KnobButtonText}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="*,Auto">
-    <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled">
+  <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*,Auto">
+    <knob:SakuraArt x:Name="LeftDecoration" IsVisible="False" IsHitTestVisible="False" Width="108" VerticalAlignment="Center" />
+    <knob:SakuraArt x:Name="RightDecoration" Grid.Column="2" Alternate="True" IsVisible="False" IsHitTestVisible="False" Width="108" VerticalAlignment="Center" />
+    <ScrollViewer Grid.Row="0" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="25,18,25,14" Spacing="11">
-        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
           <TextBlock Grid.Row="0" x:Name="HeaderText" Classes="dim" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Top">
-            <Border Background="#142C17" Padding="7,3" VerticalAlignment="Center">
-              <TextBlock Text="WIN // 01" Foreground="#ADFF9E" FontSize="12" />
+            <Border Background="{DynamicResource KnobTag}" Padding="7,3" VerticalAlignment="Center">
+              <TextBlock Text="WIN // 01" Foreground="{DynamicResource KnobAccent}" FontSize="12" />
             </Border>
+            <Button x:Name="ThemeButton" AutomationProperties.AutomationId="ThemeButton" Click="Theme_Click" Padding="6,3" FontSize="12" />
             <Button x:Name="RussianButton" AutomationProperties.AutomationId="RussianButton" Content="RU" Tag="Russian" Click="Language_Click" Padding="6,3" FontSize="12" />
             <Button x:Name="EnglishButton" AutomationProperties.AutomationId="EnglishButton" Content="EN" Tag="English" Click="Language_Click" Padding="6,3" FontSize="12" />
           </StackPanel>
-          <TextBlock Grid.Row="1" Text="KEYBOARD KNOB_" FontSize="34" FontWeight="Bold" Foreground="#ADFF9E" Margin="0,2,0,0" />
+          <TextBlock Grid.Row="1" Text="KEYBOARD KNOB_" FontSize="34" FontWeight="Bold" Foreground="{DynamicResource KnobAccent}" Margin="0,2,0,0" />
           <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="SubtitleText" Classes="dim" TextWrapping="Wrap" />
+          <HyperlinkButton Grid.Row="3" Grid.ColumnSpan="2" x:Name="SakuraCredit" IsVisible="False"
+                           FontSize="11" Margin="0,3,0,0" Padding="0,2" Foreground="{DynamicResource KnobDim}"
+                           NavigateUri="https://creativecommons.org/licenses/by-nc/3.0/"
+                           Content="Hatsune Miku by Crypton Future Media, INC. 2007 | CC BY-NC 3.0" />
         </Grid>
 
         <Border Classes="panel">
@@ -129,7 +137,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="1" Background="#101F12" BorderThickness="0,1,0,0" BorderBrush="#315438" Padding="25,9">
+    <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource KnobFooter}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource KnobBorder}" Padding="25,9">
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
         <TextBlock x:Name="BackgroundStatusText" AutomationProperties.AutomationId="BackgroundStatusText" Classes="dim" TextWrapping="Wrap" />
         <TextBlock Grid.Row="1" x:Name="StatusText" Text="[ READY ]" TextWrapping="Wrap" VerticalAlignment="Center" />

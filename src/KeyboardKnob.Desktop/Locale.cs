@@ -23,7 +23,9 @@ internal enum TextId
     PresetPersonal, PresetSaveNew, PresetUpdate, PresetDelete, PresetName, PresetNameInvalid, PresetNameConflict,
     PresetSaved, PresetUpdated, PresetRemoved, PresetError, PresetConfirmRemove, PresetConfirmUpdate, PresetPersonalDetails,
     TestGesture, TestNeedsTarget, TestNoAction, CustomStarted, TestCustomTitle, TestCustomConfirm,
-    KeyMute, KeyVolumeDown, KeyVolumeUp, KeyNext, KeyPrevious, KeyPlay
+    KeyMute, KeyVolumeDown, KeyVolumeUp, KeyNext, KeyPrevious, KeyPlay,
+    Theme, ThemeTerminal, ThemeGraphite, ThemeLight, ThemeAmber, ThemeSakura, ThemeAccent,
+    ThemeFont, ThemeFontDefault, ThemeDefaultAccent, ThemeApply, ThemeReset, ThemeError, ThemeSaved
 }
 
 internal sealed record UiMessage(TextId Id, params object?[] Arguments);
@@ -89,6 +91,20 @@ internal sealed class Locale(UiLanguage language)
 
     private static readonly Dictionary<TextId, (string En, string Ru)> Strings = new()
     {
+        [TextId.Theme] = ("Theme", "Тема"),
+        [TextId.ThemeTerminal] = ("Terminal Green", "Зелёный терминал"),
+        [TextId.ThemeGraphite] = ("Graphite (dark)", "Графит (тёмная)"),
+        [TextId.ThemeLight] = ("Light", "Светлая"),
+        [TextId.ThemeAmber] = ("Amber Terminal", "Янтарный терминал"),
+        [TextId.ThemeSakura] = ("Sakura (pink)", "Сакура (розовая)"),
+        [TextId.ThemeAccent] = ("Accent color", "Цвет акцента"),
+        [TextId.ThemeFont] = ("Interface font", "Шрифт интерфейса"),
+        [TextId.ThemeFontDefault] = ("Theme default", "Шрифт темы"),
+        [TextId.ThemeDefaultAccent] = ("Use theme color", "Цвет темы"),
+        [TextId.ThemeApply] = ("Apply", "Применить"),
+        [TextId.ThemeReset] = ("Reset", "Сбросить"),
+        [TextId.ThemeError] = ("THEME SETTINGS ERROR: {0}", "ОШИБКА НАСТРОЕК ТЕМЫ: {0}"),
+        [TextId.ThemeSaved] = ("Theme saved.", "Тема сохранена."),
         [TextId.Title] = ("KEYBOARD KNOB // CONFIGURATOR", "KEYBOARD KNOB // НАСТРОЙКА"),
         [TextId.Header] = ("+--[ INPUT DEVICE INTERFACE ]-----------+", "+--[ ИНТЕРФЕЙС УСТРОЙСТВА ВВОДА ]------+"),
         [TextId.Subtitle] = ("CALIBRATION CONSOLE / LOCAL PROFILE / TEST MODE", "КАЛИБРОВКА / ЛОКАЛЬНЫЙ ПРОФИЛЬ / РЕЖИМ ТЕСТА"),

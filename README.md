@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-9bea8b?labelColor=101a12" alt="MIT license"></a>
 </p>
 
-Keyboard Knob turns a keyboard's rotary encoder into a controller for one app. Use it to change Spotify's volume without touching the rest of the system, switch tracks without leaving a game, or run a local script with a long press. The configurator has an ASCII terminal look, but runs as a normal Windows app in the system tray.
+Keyboard Knob turns a keyboard's rotary encoder into a controller for one app. Use it to change Spotify's volume without touching the rest of the system, switch tracks without leaving a game, or run a local script with a long press. It runs in the Windows system tray and defaults to an ASCII terminal look.
 
 <p align="center"><img src="docs/images/configurator.png" width="760" alt="Keyboard Knob configurator with signal capture, a demo player selected, and action settings for five gestures"></p>
 <p align="center">Demo profile shown. The portable download does not contain a saved profile.</p>
@@ -38,6 +38,10 @@ To make your own preset, set the five action rows and click **Save as Preset**. 
 - **System:** Windows 11 x64. The wired Royal Kludge **RK R87 Pro** has been tested. Other keyboards can work if the knob emits three distinct Windows key signals that can be registered globally; other models have not been verified yet.
 - **Input:** Rebindable knobs can use `F13`–`F24`. Dedicated media keys work only if Windows lets the app register them. Global hotkeys are keyed by the virtual key: a second keyboard sending the same key can also trigger the action.
 - **Apps:** Track and playback commands require a controllable [Windows media session](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager). Per-app volume and mute use [Windows Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nn-audioclient-isimpleaudiovolume) and require an audio session. Spotify desktop has been tested. A closed target is not launched by media or volume actions.
+
+## Appearance
+
+Select **Theme** next to RU/EN to preview Terminal Green, Graphite, Light, Amber Terminal, or Sakura. Sakura pairs a pink palette with official Hatsune Miku artwork displayed in two side panels, which hide in narrow windows. The artwork is noncommercial and is [licensed separately](THIRD-PARTY-NOTICES.md#sakura-artwork) from the MIT-licensed code. Pick an accent from the swatches or open the color picker for more shades. Choose an interface font or keep the theme default. **Apply** saves your choices in `data/theme.json`, independently of the knob profile. **Cancel** restores the previously saved appearance, and **Reset** previews the original green terminal style.
 
 ## Portable data and startup
 

@@ -7,6 +7,7 @@ TestResults/
 *.user
 **/data/profile.json
 **/data/language.txt
+**/data/theme.json
 **/data/background-status.json
 **/data/presets.json
 **/data/scripts/

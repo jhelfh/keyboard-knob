@@ -68,7 +68,7 @@ try {
     $entries = [IO.Compression.ZipFile]::OpenRead($stagedArchive)
     try {
         if ($entries.Entries.FullName -notcontains 'KeyboardKnob.Desktop.exe' -or
-            ($entries.Entries.FullName | Where-Object { $_ -match '(?i)(^|[/\\])(data|profile\.json|language\.txt|presets\.json)([/\\]|$)' })) {
+            ($entries.Entries.FullName | Where-Object { $_ -match '(?i)(^|[/\\])(data|profile\.json|language\.txt|presets\.json|theme\.json)([/\\]|$)' })) {
             throw 'Unexpected content in the portable archive.'
         }
     } finally { $entries.Dispose() }
