@@ -65,6 +65,6 @@ Tested on Windows 11 with Firefox and an RK R87 Pro keyboard.
 
 ## Project
 
-[Build and contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap to 1.0](docs/ROADMAP.md) · [Original MVP spec (Russian)](SPEC.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+[Build and contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap (Russian)](docs/ROADMAP.md) · [Original MVP spec (Russian)](SPEC.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
 Keyboard Knob is free, open-source software provided **as is**, without warranty. The project is built with C# and Avalonia and released under the [MIT License](LICENSE). If you need a fix or a new feature, you can fork the project and make the changes yourself.
