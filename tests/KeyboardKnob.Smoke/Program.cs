@@ -38,6 +38,7 @@ internal static class Program
                 var store = new ProfileStore(Path.Combine(directory, "profile.json"));
                 if (args is ["--preview", var file]) { SavePreview(store, file); return 0; }
                 if (args is ["--readme-preview", var readmeFile]) { SavePreview(store, readmeFile, readme: true); return 0; }
+                if (args is ["--readme-preview-ru", var ruFile]) { SavePreview(store, ruFile, readme: true, language: UiLanguage.Russian); return 0; }
                 if (args is ["--sakura-preview", var sakuraFile]) { SavePreview(store, sakuraFile, readme: true, sakura: true); return 0; }
                 TestPresses();
                 TestSingleInstance();
@@ -470,7 +471,7 @@ internal static class Program
         Console.WriteLine($"Updated {result.AudioSessions} audio session(s).");
     }
 
-    private static void SavePreview(ProfileStore store, string path, bool readme = false, bool sakura = false)
+    private static void SavePreview(ProfileStore store, string path, bool readme = false, bool sakura = false, UiLanguage language = UiLanguage.English)
     {
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions
         {
@@ -484,12 +485,12 @@ internal static class Program
         if (readme)
         {
             ActionPresets.Apply(profile, ActionPreset.MusicNavigation);
-            store.SaveLanguage(UiLanguage.English);
+            store.SaveLanguage(language);
         }
         store.Save(profile);
         if (sakura) File.WriteAllText(Path.Combine(store.DataDirectory, "theme.json"), """{"Theme":4,"Accent":null}""");
         var w = new MainWindow(fake, store);
-        if (readme) w.Height = 905;
+        if (readme) w.Height = 1090;
         w.Show();
         Dispatcher.UIThread.RunJobs();
         try
