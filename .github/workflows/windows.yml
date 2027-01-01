@@ -54,12 +54,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          .\.rollback-baseline\tools\Publish-Portable.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'keyboard-knob-v044')
+          .\.rollback-baseline\tools\Publish-Portable.ps1
       - name: Verify upgrade and rollback
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $prior = Join-Path $env:RUNNER_TEMP 'keyboard-knob-v044/KeyboardKnob-v0.4.4-win-x64.zip'
+          $prior = '.rollback-baseline/artifacts/KeyboardKnob-v0.4.4-win-x64.zip'
           $next = (Get-ChildItem -File artifacts/KeyboardKnob-*-win-x64.zip).FullName
           .\tools\Test-PortableUpgrade.ps1 -PreviousArchive $prior -CandidateArchive $next
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
