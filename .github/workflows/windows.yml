@@ -44,17 +44,17 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $zip = .\tools\Publish-Portable.ps1
           .\tools\Test-Portable.ps1 -Archive ($zip | Select-Object -Last 1) -LaunchSmoke
-      - name: Download the v0.4.4 rollback baseline
+      - name: Check out the v0.4.4 rollback baseline
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 268b42016c73eec4aa72a6996931db0e1cfb237e
+          path: .rollback-baseline
+          persist-credentials: false
+      - name: Build the v0.4.4 rollback baseline
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $baseline = Join-Path $env:RUNNER_TEMP 'keyboard-knob-v044'
-          New-Item -ItemType Directory -Path $baseline | Out-Null
-          $zip = Join-Path $baseline 'KeyboardKnob-v0.4.4-win-x64.zip'
-          Invoke-WebRequest 'https://github.com/jhelfh/keyboard-knob/releases/download/v0.4.4/KeyboardKnob-v0.4.4-win-x64.zip' -OutFile $zip
-          $expected = 'd2798133e2a9a3f6f66243b5a076918a76e2ed275345ecbde7525610350d9a41'
-          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $expected) { throw 'Baseline archive changed.' }
-          "$expected  KeyboardKnob-v0.4.4-win-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding Ascii
+          .\.rollback-baseline\tools\Publish-Portable.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'keyboard-knob-v044')
       - name: Verify upgrade and rollback
         shell: pwsh
         run: |

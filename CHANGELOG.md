@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-rc.1 (candidate)
+## 1.0.0
 
 - Added music and video presets, including repeat on hold and on a held second press.
 - Video mode automatically picks a seekable media session and shows its detected process. Ambiguous targets are not controlled.
@@ -12,4 +12,4 @@
 
 - Added tray replacement for newer builds, redesigned Sakura as a light pink theme, and included media input diagnostics.
 
-See [GitHub Releases](https://github.com/jhelfh/keyboard-knob/releases) for earlier releases and downloads.
+Download the current version from [GitHub Releases](https://github.com/jhelfh/keyboard-knob/releases/latest).
