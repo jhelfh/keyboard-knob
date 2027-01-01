@@ -6,8 +6,9 @@ internal static class WindowsAudio
 {
     private static readonly Guid DeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
 
-    public static int Apply(HashSet<uint> pids, MediaAction action)
+    public static int Apply(HashSet<uint> pids, MediaAction action, VolumeAdjustment? adjustment)
     {
+        if (action != MediaAction.Mute) adjustment ??= VolumeAdjustment.One(action);
         var devices = (IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(DeviceEnumerator, true)!)!;
         IDeviceCollection? collection = null;
         var matched = new List<(object Reference, IVolume Volume)>();
@@ -30,7 +31,7 @@ internal static class WindowsAudio
                 else
                 {
                     session.Volume.GetMasterVolume(out var current);
-                    session.Volume.SetMasterVolume(Math.Clamp(current + (action == MediaAction.VolumeUp ? .03f : -.03f), 0, 1), ref context);
+                    session.Volume.SetMasterVolume(adjustment!.Value.Apply(current), ref context);
                 }
             }
             return matched.Count;

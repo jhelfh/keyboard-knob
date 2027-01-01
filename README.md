@@ -22,21 +22,23 @@ Adjust Spotify's volume without touching system volume, switch tracks while a ga
 
 ## Gestures
 
-| Built-in preset | Single press | Double press | Long press | Turn left / right |
-| --- | --- | --- | --- | --- |
-| Music / track control | Play / pause | Next track | Previous track | Volume down / up |
-| Music / quick mute | Play / pause | Next track | Mute / unmute | Volume down / up |
-| Volume only | Mute / unmute | None | None | Volume down / up |
+| Built-in preset | Single press | Double press | Hold | Click, then hold | Turn left / right |
+| --- | --- | --- | --- | --- | --- |
+| Music / track control | Play / pause | Next track | Repeat previous track | Repeat next track | Volume down / up |
+| Video / seek 10 sec | Play / pause | +10 seconds | Repeat −10 seconds | Repeat +10 seconds | Volume down / up |
+| Music / quick mute | Play / pause | Next track | Mute / unmute | None | Volume down / up |
+| Volume only | Mute / unmute | None | None | None | Volume down / up |
 
-Presets fill the action rows without changing the target or calibration. Save your own via **Save as Preset**. The second press must begin within **280 ms** of the first release; a hold fires once at **550 ms** and does not also trigger a single press. A volume step is **3 percentage points**.
+Presets keep your calibration. The video preset automatically selects a seekable Windows media session and shows the detected process when available. Music presets use your saved app. Save your own mappings via **Save as Preset**. The second press must begin within **280 ms** of the first release. A hold starts at **550 ms**; repeat actions stop when you release. A volume step is **3 percentage points**.
 
 **Run File / Script** can launch a user-selected local `.exe` or `.ps1` with optional arguments. The **Test** button checks a draft action without saving it and asks for confirmation before launching a custom command. Scripts run under your account without elevation or bypassing the PowerShell execution policy.
 
 ## Compatibility
 
+Tested on Windows 11 with Firefox and an RK R87 Pro keyboard.
+
 | Area | What to expect |
 | --- | --- |
-| **Verified setup** | Windows 11 x64, wired Royal Kludge **RK R87 Pro** and Spotify desktop. Do not assume the same result on every model, firmware or connection mode. |
 | **Rebindable knobs** | Three distinct keys such as `F22`, `F23` and `F24` work if Windows makes them available. Hotkeys match the key, not the physical keyboard. |
 | **Stock media knobs** | Supported HID Consumer Control reports can be captured directly. Windows may also handle the original media command and change system volume or mute. Long press needs hardware that reports both press and release. |
 | **Target apps** | Playback and track changes need a Windows media session; volume and mute need an active audio session. Media commands do not start a closed target. |
@@ -57,11 +59,12 @@ Presets fill the action rows without changing the target or calibration. Save yo
 ## Updates and portable settings
 
 - **Back up:** use **Data Folder** to locate `data/`. It holds your profile, calibration, presets and appearance. Release ZIPs never include personal settings.
+- **Recover:** if a profile, preset file or appearance file is missing or damaged and a valid backup exists, **Restore settings** offers to restore it. Damaged originals are kept separately.
 - **Update:** save pending edits, replace the program files with those from the new ZIP and keep `data/`. If Windows reports that the executable is in use, exit from the tray before replacing it. Launching a newer build from a different folder replaces a supported older tray instance but does not copy its settings to the new folder.
 - **Start at sign-in:** open `shell:startup` and add a shortcut targeting `"C:\Path\To\KeyboardKnob.Desktop.exe" --background`. A background launch does not replace a running instance.
 
 ## Project
 
-[Build and contribute](CONTRIBUTING.md) · [Roadmap to 1.0](docs/ROADMAP.md) · [Original MVP spec (Russian)](SPEC.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+[Build and contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Roadmap to 1.0](docs/ROADMAP.md) · [Original MVP spec (Russian)](SPEC.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
 Keyboard Knob is built with C# and Avalonia and distributed under the [MIT License](LICENSE).

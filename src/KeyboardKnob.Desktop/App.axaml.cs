@@ -54,6 +54,7 @@ public sealed partial class App : Application
             {
                 _background = new BackgroundController(_actions, _store);
                 _background.Changed += ChangeBackgroundStatus;
+                _background.ActionChanged += feedback => _window?.UpdateLastAction(feedback);
                 _background.Reload();
             }
             catch (InvalidOperationException ex)
@@ -73,6 +74,7 @@ public sealed partial class App : Application
         var editor = new MainWindow(_actions, _store, nativeCapture: true);
         editor.Icon = LoadIcon();
         editor.UpdateBackgroundStatus(_status);
+        editor.UpdateLastAction(_background?.LastAction);
         editor.CalibrationChanged += active => _background?.SetCalibrating(active);
         editor.ProfileSaved += () => _background?.Reload();
         editor.LanguageChanged += language => { _locale = new(language); UpdateTray(); };
@@ -134,6 +136,8 @@ public sealed partial class App : Application
         _pause.Header = _locale.Get(_background?.Status.State == BackgroundState.Paused ? TextId.TrayResume : TextId.TrayPause);
         _pause.IsEnabled = _background != null;
         _exit.Header = _locale.Get(TextId.TrayExit);
+        if (_tray != null)
+            _tray.ToolTipText = _status.Video?.ProcessName is { } process ? $"Keyboard Knob | {process}" : "Keyboard Knob";
     }
 
     private void Exit()

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -17,6 +18,7 @@ public sealed partial class MainWindow : Window
     private Locale _locale = new(UiLanguage.Russian);
     private UiMessage _status = new(TextId.Ready), _readout = new(TextId.NoSignal);
     private BackgroundStatus _backgroundStatus = new(BackgroundState.Incomplete);
+    private BackgroundActionFeedback? _lastAction;
     private IReadOnlyList<AppTarget> _availableTargets = [];
     private IReadOnlyList<UserActionPreset> _userPresets = [];
     private RawKeyboard? _keyboard;
@@ -53,7 +55,7 @@ public sealed partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         ApplyLocale();
         try { _appearance = _store.LoadAppearance(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.ThemeError, ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { SetStatus(TextId.ThemeError, ex.Message); }
         ApplyAppearance(_appearance);
     }
 
@@ -81,6 +83,7 @@ public sealed partial class MainWindow : Window
         UpdateSignals();
         UpdateActionRows();
         UpdatePresetPicker();
+        UpdateRecoveryButton();
         await RefreshAsync();
     }
 
@@ -228,6 +231,8 @@ public sealed partial class MainWindow : Window
         SetStatus(_status.Id, _status.Arguments);
         SetReadout(_readout.Id, _readout.Arguments);
         UpdateBackgroundStatus(_backgroundStatus);
+        UpdateLastAction(_lastAction);
+        RestoreSettingsButton.Content = _locale.Get(TextId.RestoreSettings);
         UpdateSignals();
         UpdateActionRows();
         UpdateTargets();
@@ -253,8 +258,8 @@ public sealed partial class MainWindow : Window
             _appearance = selected;
             SetStatus(TextId.ThemeSaved);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.ThemeError, ex.Message); }
-        finally { ApplyAppearance(_appearance); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { SetStatus(TextId.ThemeError, ex.Message); }
+        finally { ApplyAppearance(_appearance); UpdateRecoveryButton(); }
     }
 
     private void ApplyAppearance(Appearance appearance) => appearance.Apply(this);
@@ -272,14 +277,18 @@ public sealed partial class MainWindow : Window
         {
             var targets = _availableTargets.Select(t => t.Label.EndsWith("[MEDIA]", StringComparison.Ordinal)
                 ? t with { Label = $"{t.ProcessName}  [{_locale.Get(TextId.Media)}]" } : t).ToList();
-            var selected = targets.FirstOrDefault(t => StringComparer.OrdinalIgnoreCase.Equals(t.ProcessName, _profile.Target?.ProcessName));
+            var auto = AppTarget.AutomaticVideo with { Label = _locale.Get(TextId.AutoVideoTarget) };
+            var selected = _profile.AutomaticVideoTarget ? auto :
+                targets.FirstOrDefault(t => StringComparer.OrdinalIgnoreCase.Equals(t.ProcessName, _profile.Target?.ProcessName));
             if (selected == null && _profile.Target is { } saved)
             {
                 selected = saved with { Label = $"{saved.ProcessName}  [{_locale.Get(TextId.Offline)}]" };
                 targets.Insert(0, selected);
             }
+            targets.Insert(0, auto);
             TargetPicker.ItemsSource = targets;
             TargetPicker.SelectedItem = selected;
+            UpdateTargetHint();
             TestButtons.IsEnabled = selected != null && !_busy;
         }
         finally { _restoring = false; }
@@ -310,18 +319,85 @@ public sealed partial class MainWindow : Window
     private void Target_Changed(object? sender, SelectionChangedEventArgs e)
     {
         if (_restoring) return;
-        if (TargetPicker.SelectedItem is AppTarget picked)
+        if (TargetPicker.SelectedItem is AppTarget { IsAutomaticVideo: true })
+            _profile.AutomaticVideoTarget = true;
+        else if (TargetPicker.SelectedItem is AppTarget picked)
+        {
+            _profile.AutomaticVideoTarget = false;
             _profile.Target = _availableTargets.FirstOrDefault(t => StringComparer.OrdinalIgnoreCase.Equals(t.ProcessName, picked.ProcessName)) ?? picked;
-        else _profile.Target = null;
-        TestButtons.IsEnabled = _profile.Target != null && !_busy;
-        if (_profile.Target != null) SetStatus(TextId.SelectedTarget, _profile.Target.ProcessName);
+        }
+        else
+        {
+            _profile.AutomaticVideoTarget = false;
+            _profile.Target = null;
+        }
+        UpdateTargetHint();
+        TestButtons.IsEnabled = _profile.EffectiveTarget != null && !_busy;
+        if (_profile.EffectiveTarget is { } target)
+            SetStatus(TextId.SelectedTarget, target.IsAutomaticVideo ? TextId.AutoVideoTarget : target.ProcessName);
     }
 
     private void Save_Click(object? sender, RoutedEventArgs e)
     {
         if (!ActionsReadyToSave()) return;
         try { _store.Save(_profile); SetStatus(TextId.Saved); ProfileSaved?.Invoke(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.SaveError, ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { SetStatus(TextId.SaveError, ex.Message); }
+        finally { UpdateRecoveryButton(); }
+    }
+
+    private void UpdateRecoveryButton()
+    {
+        try { RestoreSettingsButton.IsVisible = _store.RecoverableSettings().Count != 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { RestoreSettingsButton.IsVisible = false; }
+    }
+
+    private static string RecoveryName(SettingsPart part) => part switch
+    {
+        SettingsPart.Profile => "profile.json",
+        SettingsPart.Presets => "presets.json",
+        _ => "theme.json"
+    };
+
+    private async void RestoreSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        var restored = new List<SettingsPart>();
+        try
+        {
+            var parts = _store.RecoverableSettings();
+            if (parts.Count == 0) return;
+            var title = _locale.Get(TextId.RestoreSettings);
+            var dialog = new PresetDialog(_locale, title,
+                _locale.Get(TextId.RestoreSettingsPrompt, string.Join(", ", parts.Select(RecoveryName))), confirmLabel: title);
+            if (await ShowThemedDialog<string?>(dialog) == null) return;
+            foreach (var part in parts)
+            {
+                if (!_store.RestoreSetting(part)) continue;
+                restored.Add(part);
+                switch (part)
+                {
+                    case SettingsPart.Profile:
+                        _profile = _store.Load();
+                        CancelCapture(TextId.Cancelled);
+                        UpdateActionRows();
+                        UpdateTargets();
+                        ProfileSaved?.Invoke();
+                        break;
+                    case SettingsPart.Presets:
+                        _userPresets = _store.LoadPresets();
+                        _personalPresetsWritable = true;
+                        UpdatePresetPicker();
+                        break;
+                    case SettingsPart.Appearance:
+                        _appearance = _store.LoadAppearance();
+                        ApplyAppearance(_appearance);
+                        break;
+                }
+            }
+            if (restored.Count != 0) SetStatus(TextId.RestoreSettingsDone, string.Join(", ", restored.Select(RecoveryName)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        { SetStatus(TextId.RestoreSettingsError, ex.Message); }
+        finally { UpdateRecoveryButton(); }
     }
 
     private bool ActionsReadyToSave()
@@ -374,6 +450,7 @@ public sealed partial class MainWindow : Window
         List<PresetChoice> presets =
         [
             new(ActionPreset.MusicNavigation, null, _locale.Get(TextId.PresetMusic), TextId.PresetMusicDetails),
+            new(ActionPreset.VideoNavigation, null, _locale.Get(TextId.PresetVideo), TextId.PresetVideoDetails),
             new(ActionPreset.MusicMute, null, _locale.Get(TextId.PresetMusicMute), TextId.PresetMusicMuteDetails),
             new(ActionPreset.VolumeOnly, null, _locale.Get(TextId.PresetVolume), TextId.PresetVolumeDetails)
         ];
@@ -404,6 +481,7 @@ public sealed partial class MainWindow : Window
         else if (choice.Kind is { } kind) ActionPresets.Apply(_profile, kind);
         else return;
         UpdateActionRows();
+        UpdateTargets();
         SetStatus(TextId.PresetApplied, choice.Label);
     }
 
@@ -447,7 +525,7 @@ public sealed partial class MainWindow : Window
             UpdatePresetPicker(selected);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { SetStatus(TextId.PresetError, ex.Message); return false; }
     }
 
@@ -455,12 +533,20 @@ public sealed partial class MainWindow : Window
     {
         var choices = Enum.GetValues<ActionKind>().Select(kind => new ActionChoice(kind, _locale.Get(Locale.BindingId(kind)))).ToArray();
         GestureRows.Children.Clear();
-        foreach (var gesture in Enum.GetValues<KnobGesture>())
+        KnobGesture[] gestures = [KnobGesture.SinglePress, KnobGesture.DoublePress, KnobGesture.DoublePressHold,
+            KnobGesture.TurnRight, KnobGesture.TurnLeft, KnobGesture.LongPress];
+        foreach (var gesture in gestures)
         {
             var saved = _profile.ActionFor(gesture);
             var label = new TextBlock { Text = _locale.Get(Locale.KnobGestureId(gesture)), VerticalAlignment = VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("170,*,Auto,Auto"), ColumnSpacing = 8 };
-            var picker = new ComboBox { ItemsSource = choices, SelectedItem = choices.FirstOrDefault(choice => choice.Kind == saved.Kind), MinWidth = 0 };
+            var supported = choices.Where(choice => gesture switch
+            {
+                KnobGesture.DoublePressHold => choice.Kind is ActionKind.None or ActionKind.HoldNext or ActionKind.HoldSeekForward,
+                KnobGesture.LongPress => choice.Kind is not (ActionKind.HoldNext or ActionKind.HoldSeekForward),
+                _ => choice.Kind is not (ActionKind.HoldPrevious or ActionKind.HoldNext or ActionKind.HoldSeekBack or ActionKind.HoldSeekForward)
+            }).ToArray();
+            var picker = new ComboBox { ItemsSource = supported, SelectedItem = supported.FirstOrDefault(choice => choice.Kind == saved.Kind), MinWidth = 0 };
             AutomationProperties.SetAutomationId(picker, "Action_" + gesture);
             var configure = new Button { Content = _locale.Get(TextId.ConfigureFile), IsEnabled = saved.Kind == ActionKind.RunFile };
             var test = new Button { Content = _locale.Get(TextId.TestGesture), IsEnabled = saved.Kind != ActionKind.None };
@@ -470,7 +556,7 @@ public sealed partial class MainWindow : Window
             {
                 if (picker.SelectedItem is not ActionChoice option) return;
                 var previous = _profile.ActionFor(gesture);
-                _profile.Actions[gesture] = option.Kind == previous.Kind ? previous : new ActionBinding(option.Kind);
+                _profile.SetActionFor(gesture, option.Kind == previous.Kind ? previous : new ActionBinding(option.Kind));
                 configure.IsEnabled = option.Kind == ActionKind.RunFile;
                 test.IsEnabled = option.Kind != ActionKind.None;
                 ToolTip.SetTip(configure, _store.ResolveActionFile(_profile.ActionFor(gesture).File) ?? _locale.Get(TextId.FilePath));
@@ -482,7 +568,7 @@ public sealed partial class MainWindow : Window
                 var dialog = new CustomActionDialog(_locale, current with { File = _store.ResolveActionFile(current.File) });
                 var binding = await ShowThemedDialog<ActionBinding?>(dialog);
                 if (binding == null) return;
-                _profile.Actions[gesture] = binding with { File = _store.StoreActionFile(binding.File!) };
+                _profile.SetActionFor(gesture, binding with { File = _store.StoreActionFile(binding.File!) });
                 ToolTip.SetTip(configure, binding.File);
                 SetStatus(TextId.ActionSelected);
             };
@@ -505,6 +591,8 @@ public sealed partial class MainWindow : Window
         {
             BackgroundState.Active => TextId.BackgroundOn,
             BackgroundState.ActiveConsumer => TextId.BackgroundConsumer,
+            BackgroundState.ActiveVideo => TextId.BackgroundVideo,
+            BackgroundState.ActiveConsumerVideo => TextId.BackgroundConsumerVideo,
             BackgroundState.Paused => TextId.BackgroundPaused,
             BackgroundState.Calibrating => TextId.BackgroundCalibrating,
             BackgroundState.Incomplete => TextId.BackgroundIncomplete,
@@ -513,7 +601,34 @@ public sealed partial class MainWindow : Window
             BackgroundState.Error => TextId.BackgroundError,
             _ => TextId.BackgroundExited
         };
-        BackgroundStatusText.Text = "[ " + _locale.Get(label, status.Detail) + " ]";
+        var caption = _locale.Get(label, status.Detail);
+        if (status.Video?.ProcessName is { } processName) caption += " / " + processName;
+        BackgroundStatusText.Text = "[ " + caption + " ]";
+        UpdateTargetHint();
+    }
+
+    private void UpdateTargetHint()
+    {
+        TargetHintText.Text = !_profile.AutomaticVideoTarget ? _locale.Get(TextId.TargetHint) :
+            _backgroundStatus.Video switch
+            {
+                { ProcessName: { } process } => _locale.Get(TextId.AutoVideoFound, process),
+                { HasSession: true } => _locale.Get(TextId.AutoVideoUnmapped),
+                { Failure: ActionStatus.NoVideoSession } => _locale.Get(TextId.NoVideoSession),
+                { Failure: ActionStatus.Ambiguous } => _locale.Get(TextId.Ambiguous),
+                { Failure: ActionStatus.Unavailable } => _locale.Get(TextId.AutoVideoUnavailable),
+                _ => _locale.Get(TextId.AutoVideoHint)
+            };
+    }
+
+    internal void UpdateLastAction(BackgroundActionFeedback? feedback)
+    {
+        _lastAction = feedback;
+        var text = feedback == null ? null : _locale.Get(TextId.LastBackgroundAction,
+            Locale.KnobGestureId(feedback.Gesture), Locale.BindingId(feedback.Action), _locale.Format(feedback.Result));
+        LastActionText.Text = text;
+        LastActionText.IsVisible = text != null;
+        ToolTip.SetTip(LastActionText, text);
     }
 
     private async void Test_Click(object? sender, RoutedEventArgs e)
@@ -544,27 +659,17 @@ public sealed partial class MainWindow : Window
     private async Task RunMediaTestAsync(MediaAction action)
     {
         if (_busy) return;
-        if (_profile.Target == null) { SetStatus(TextId.TestNeedsTarget); return; }
+        if (_profile.EffectiveTarget is not { } target) { SetStatus(TextId.TestNeedsTarget); return; }
         _busy = true;
         TestButtons.IsEnabled = false;
-        var target = _profile.Target;
         try
         {
             var result = await _actions.ExecuteAsync(target, action);
-            switch (result.Status)
-            {
-                case ActionStatus.Sent: SetStatus(TextId.ActionSent, target.ProcessName); break;
-                case ActionStatus.AudioUpdated: SetStatus(TextId.AudioUpdated, result.AudioSessions); break;
-                case ActionStatus.NoTarget: SetStatus(TextId.NoTarget); break;
-                case ActionStatus.NoStream: SetStatus(TextId.NoStream); break;
-                case ActionStatus.NoMedia: SetStatus(TextId.NoMedia); break;
-                case ActionStatus.Ambiguous: SetStatus(TextId.Ambiguous); break;
-                case ActionStatus.Unavailable: SetStatus(TextId.Unavailable); break;
-                default: SetStatus(TextId.Declined); break;
-            }
+            var message = Locale.MediaResult(result, target);
+            SetStatus(message.Id, message.Arguments);
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or TimeoutException)
         { SetStatus(TextId.ActionError, ex.Message); }
-        finally { _busy = false; if (!_closed) TestButtons.IsEnabled = _profile.Target != null; }
+        finally { _busy = false; if (!_closed) TestButtons.IsEnabled = _profile.EffectiveTarget != null; }
     }
 }

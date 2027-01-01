@@ -131,12 +131,17 @@
     </ScrollViewer>
 
     <Border Grid.Row="1" Background="{DynamicResource KnobFooter}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource KnobBorder}" Padding="25,9">
-      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
         <TextBlock x:Name="BackgroundStatusText" AutomationProperties.AutomationId="BackgroundStatusText" Classes="dim" TextWrapping="Wrap" />
         <TextBlock Grid.Row="1" x:Name="StatusText" Text="[ READY ]" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="1" Grid.RowSpan="2" VerticalAlignment="Center" Spacing="4">
+        <TextBlock Grid.Row="2" x:Name="LastActionText" IsVisible="False"
+                   AutomationProperties.AutomationId="LastActionText" TextWrapping="Wrap"
+                   TextTrimming="CharacterEllipsis" MaxLines="3" />
+        <StackPanel Grid.Column="1" Grid.RowSpan="3" VerticalAlignment="Center" Spacing="4">
           <Button Classes="primary" HorizontalAlignment="Stretch" Content="[ SAVE PROFILE ]" x:Name="SaveButton" Click="Save_Click" />
           <Button HorizontalAlignment="Stretch" x:Name="OpenDataButton" AutomationProperties.AutomationId="OpenDataButton" Click="OpenData_Click" />
+          <Button HorizontalAlignment="Stretch" x:Name="RestoreSettingsButton" AutomationProperties.AutomationId="RestoreSettingsButton"
+                  IsVisible="False" Click="RestoreSettings_Click" />
         </StackPanel>
       </Grid>
     </Border>

@@ -1,4 +1,7 @@
-param([string]$Dotnet = 'dotnet')
+param(
+    [string]$Dotnet = 'dotnet',
+    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts')
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -6,9 +9,13 @@ $project = Join-Path $root 'src\KeyboardKnob.Desktop\KeyboardKnob.Desktop.csproj
 [xml]$settings = Get-Content -LiteralPath $project -Raw
 $version = [string]$settings.Project.PropertyGroup.Version
 $tfm = [string]$settings.Project.PropertyGroup.TargetFramework
-if ($version -notmatch '^\d+\.\d+\.\d+$' -or !$tfm) { throw 'Expected an explicit project version and target framework.' }
+if ($version -notmatch '^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(?:-(preview|rc)\.([1-9][0-9]{0,4}))?$' -or !$tfm) {
+    throw 'Expected X.Y.Z, X.Y.Z-preview.N, or X.Y.Z-rc.N and an explicit target framework.'
+}
+if ((1..3 | Where-Object { [int]$Matches[$_] -gt 65534 }) -or
+    ($Matches.ContainsKey(5) -and [int]$Matches[5] -gt 32766)) { throw 'Project version is out of range.' }
 $rid = 'win-x64'
-$artifacts = Join-Path $root 'artifacts'
+$artifacts = [IO.Path]::GetFullPath($OutputDirectory)
 $stage = Join-Path $artifacts ('package-' + [Guid]::NewGuid().ToString('N'))
 $publish = Join-Path $stage 'publish'
 $package = Join-Path $stage 'package'

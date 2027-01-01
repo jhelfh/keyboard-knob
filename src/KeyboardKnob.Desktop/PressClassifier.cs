@@ -9,6 +9,8 @@ public sealed class PressClassifier
     private bool _secondTap, _holdSent;
 
     public bool IsDown => _downAt.HasValue;
+    public bool DetectDoubleHold { get; set; }
+    private KnobGesture HoldGesture => _secondTap && DetectDoubleHold ? KnobGesture.DoublePressHold : KnobGesture.LongPress;
 
     public KnobGesture? KeyDown(long now)
     {
@@ -26,7 +28,7 @@ public sealed class PressClassifier
         if (_downAt is not { } down) return null;
         _downAt = null;
         if (_holdSent) return null;
-        if (now - down >= HoldThresholdMs) return KnobGesture.LongPress;
+        if (now - down >= HoldThresholdMs) return HoldGesture;
         if (_secondTap) return KnobGesture.DoublePress;
         _singleDeadline = now + DoubleWindowMs;
         return null;
@@ -37,7 +39,7 @@ public sealed class PressClassifier
         if (_downAt is { } down && !_holdSent && now - down >= HoldThresholdMs)
         {
             _holdSent = true;
-            return KnobGesture.LongPress;
+            return HoldGesture;
         }
         if (_singleDeadline is not { } deadline || now < deadline) return null;
         _singleDeadline = null;

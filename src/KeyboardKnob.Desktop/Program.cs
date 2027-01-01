@@ -1,4 +1,5 @@
 using Avalonia;
+using System.Reflection;
 
 namespace KeyboardKnob;
 
@@ -18,7 +19,9 @@ internal static class Program
             return;
         }
         LaunchHidden = args.Contains("--background", StringComparer.OrdinalIgnoreCase);
-        var version = typeof(Program).Assembly.GetName().Version!;
+        var assembly = typeof(Program).Assembly;
+        var version = BuildVersion.ForHandoff(assembly.GetName().Version!,
+            assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         using var instance = SingleInstance.Start(SingleInstance.AppName, version, LaunchHidden, SingleInstance.StopLegacy);
         if (instance == null) return;
         Instance = instance;

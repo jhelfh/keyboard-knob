@@ -1,0 +1,54 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, 'release/**']
+    tags: ['v*']
+  pull_request:
+    branches: [main, 'release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify tag matches the app version
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content src/KeyboardKnob.Desktop/KeyboardKnob.Desktop.csproj
+          if ($env:GITHUB_REF_NAME -cne "v$($project.Project.PropertyGroup.Version)") {
+            throw 'Release tag and application version differ.'
+          }
+      - name: Build Windows app
+        run: dotnet build src/KeyboardKnob.Desktop/KeyboardKnob.Desktop.csproj -c Release
+      - name: Run smoke tests
+        run: dotnet run --project tests/KeyboardKnob.Smoke/KeyboardKnob.Smoke.csproj -c Release
+      - name: Build and verify the portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = .\tools\Publish-Portable.ps1
+          .\tools\Test-Portable.ps1 -Archive ($zip | Select-Object -Last 1) -LaunchSmoke
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: KeyboardKnob-portable-win-x64
+          path: |
+            artifacts/KeyboardKnob-*-win-x64.zip
+            artifacts/KeyboardKnob-*-win-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
