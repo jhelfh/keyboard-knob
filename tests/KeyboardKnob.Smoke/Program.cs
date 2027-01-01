@@ -22,6 +22,11 @@ internal static class Program
                 File.WriteAllText(destination, token);
                 return 0;
             }
+            if (args is ["--roundtrip-upgrade-fixture", var fixture])
+            {
+                RoundtripUpgradeFixture(fixture);
+                return 0;
+            }
             if (args is ["--live-spotify"])
             {
                 LiveSpotify().GetAwaiter().GetResult();
@@ -72,6 +77,26 @@ internal static class Program
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    private static void RoundtripUpgradeFixture(string directory)
+    {
+        var fixture = Path.GetFullPath(directory);
+        if (!File.Exists(Path.Combine(fixture, "upgrade-fixture.marker")))
+            throw new InvalidOperationException("Refusing to edit a directory without an upgrade-fixture marker.");
+        var store = ProfileStore.ForPortableFolder(fixture);
+        string Serialize<T>(T value) => System.Text.Json.JsonSerializer.Serialize(value);
+        var profile = store.Load();
+        var presets = store.LoadPresets();
+        var appearance = store.LoadAppearance();
+        var language = store.LoadLanguage();
+        store.Save(profile);
+        store.SavePresets(presets);
+        store.SaveAppearance(appearance);
+        Check(Serialize(store.Load()) == Serialize(profile) && Serialize(store.LoadPresets()) == Serialize(presets) &&
+            store.LoadAppearance() == appearance && store.LoadLanguage() == language,
+            "upgraded settings retain all profile, preset, appearance and language values");
+        Console.WriteLine("PASS: preserved profile, presets, theme and language after a candidate-format save.");
     }
 
     private static void TestBuildVersion()

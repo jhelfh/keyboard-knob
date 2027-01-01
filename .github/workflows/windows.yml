@@ -44,6 +44,24 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $zip = .\tools\Publish-Portable.ps1
           .\tools\Test-Portable.ps1 -Archive ($zip | Select-Object -Last 1) -LaunchSmoke
+      - name: Download the v0.4.4 rollback baseline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseline = Join-Path $env:RUNNER_TEMP 'keyboard-knob-v044'
+          New-Item -ItemType Directory -Path $baseline | Out-Null
+          $zip = Join-Path $baseline 'KeyboardKnob-v0.4.4-win-x64.zip'
+          Invoke-WebRequest 'https://github.com/jhelfh/keyboard-knob/releases/download/v0.4.4/KeyboardKnob-v0.4.4-win-x64.zip' -OutFile $zip
+          $expected = 'd2798133e2a9a3f6f66243b5a076918a76e2ed275345ecbde7525610350d9a41'
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $expected) { throw 'Baseline archive changed.' }
+          "$expected  KeyboardKnob-v0.4.4-win-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding Ascii
+      - name: Verify upgrade and rollback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prior = Join-Path $env:RUNNER_TEMP 'keyboard-knob-v044/KeyboardKnob-v0.4.4-win-x64.zip'
+          $next = (Get-ChildItem -File artifacts/KeyboardKnob-*-win-x64.zip).FullName
+          .\tools\Test-PortableUpgrade.ps1 -PreviousArchive $prior -CandidateArchive $next
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: KeyboardKnob-portable-win-x64
