@@ -15,7 +15,7 @@ internal sealed record Appearance(ThemeKind Theme = ThemeKind.Terminal, string? 
         ThemeKind.Graphite => "#9EC5FE",
         ThemeKind.Light => "#315CA8",
         ThemeKind.Amber => "#F2BE64",
-        ThemeKind.Sakura => "#FF9FD3",
+        ThemeKind.Sakura => "#A63469",
         _ => "#A3F49A"
     }));
 
@@ -43,24 +43,24 @@ internal sealed record Appearance(ThemeKind Theme = ThemeKind.Terminal, string? 
 
     public void Apply(Window window)
     {
-        var light = Theme == ThemeKind.Light;
         var terminal = Theme == ThemeKind.Terminal;
         var pink = Theme == ThemeKind.Sakura;
+        var light = Theme == ThemeKind.Light || pink;
         var mono = terminal || Theme == ThemeKind.Amber;
         var green = terminal && Accent == null;
         var fill = GetAccentColor();
-        var background = terminal ? "#081009" : pink ? "#240F23" : light ? "#F1F4F8" : "#15171B";
-        var panel = terminal ? "#0C180E" : pink ? "#361831" : light ? "#FFFFFF" : "#202329";
-        var footer = terminal ? "#101F12" : pink ? "#30142B" : light ? "#E9EDF3" : "#1C1F25";
+        var background = terminal ? "#081009" : pink ? "#FFF0F6" : light ? "#F1F4F8" : "#15171B";
+        var panel = terminal ? "#0C180E" : pink ? "#FFFAFC" : light ? "#FFFFFF" : "#202329";
+        var footer = terminal ? "#101F12" : pink ? "#F8E0EB" : light ? "#E9EDF3" : "#1C1F25";
         var tag = green ? "#142C17" : footer;
-        var text = green ? "#BDF4B7" : pink ? "#FFF0F9" : light ? "#222B39" : "#E8EDF4";
-        var dim = green ? "#8FAF92" : pink ? "#E0AECF" : light ? "#49596F" : "#ADB7C5";
-        var border = terminal ? "#315438" : pink ? "#794369" : light ? "#BBC5D1" : "#414956";
-        var button = terminal ? "#112817" : pink ? "#502344" : light ? "#E6EBF2" : "#2C333D";
-        var field = terminal ? "#101E12" : pink ? "#43203C" : light ? "#F6F8FB" : "#272C34";
-        var edge = terminal ? "#45734B" : pink ? "#A35C8C" : light ? "#76879C" : "#69798D";
+        var text = green ? "#BDF4B7" : pink ? "#3E2433" : light ? "#222B39" : "#E8EDF4";
+        var dim = green ? "#8FAF92" : pink ? "#714B60" : light ? "#49596F" : "#ADB7C5";
+        var border = terminal ? "#315438" : pink ? "#D5A5BB" : light ? "#BBC5D1" : "#414956";
+        var button = terminal ? "#112817" : pink ? "#F8E1ED" : light ? "#E6EBF2" : "#2C333D";
+        var field = terminal ? "#101E12" : pink ? "#FFF3F8" : light ? "#F6F8FB" : "#272C34";
+        var edge = terminal ? "#45734B" : pink ? "#9C637F" : light ? "#76879C" : "#69798D";
         var buttonText = green ? "#C9FFC1" : text;
-        var hover = terminal ? "#264A28" : pink ? "#6A335A" : light ? "#D5DFEF" : "#384454";
+        var hover = terminal ? "#264A28" : pink ? "#F0C9DE" : light ? "#D5DFEF" : "#384454";
         var accent = green ? Color.Parse("#ADFF9E") : ReadableAccent(fill, light, background, panel, tag);
         var activeText = green ? Color.Parse("#0C190D") :
             Contrast(fill, Colors.Black) >= Contrast(fill, Colors.White) ? Colors.Black : Colors.White;

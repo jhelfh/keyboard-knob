@@ -4,27 +4,24 @@ namespace KeyboardKnob;
 
 internal static class Program
 {
-    private const string ShowEventName = @"Local\KeyboardKnob.Configurator.Show";
-    internal static EventWaitHandle? ShowRequest { get; private set; }
+    internal static SingleInstance? Instance { get; private set; }
     internal static bool LaunchHidden { get; private set; }
+    internal static bool DiagnoseKnob { get; private set; }
 
     [STAThread]
     private static void Main(string[] args)
     {
-        LaunchHidden = args.Contains("--background", StringComparer.OrdinalIgnoreCase);
-        using var instance = new Mutex(true, @"Local\KeyboardKnob.Configurator", out var first);
-        if (!first)
+        DiagnoseKnob = args.Contains("--diagnose-knob", StringComparer.OrdinalIgnoreCase);
+        if (DiagnoseKnob)
         {
-            if (LaunchHidden) return;
-            for (var attempt = 0; attempt < 20; attempt++)
-            {
-                try { using var other = EventWaitHandle.OpenExisting(ShowEventName); other.Set(); return; }
-                catch (WaitHandleCannotBeOpenedException) { Thread.Sleep(50); }
-            }
+            AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
             return;
         }
-        using var request = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        ShowRequest = request;
+        LaunchHidden = args.Contains("--background", StringComparer.OrdinalIgnoreCase);
+        var version = typeof(Program).Assembly.GetName().Version!;
+        using var instance = SingleInstance.Start(SingleInstance.AppName, version, LaunchHidden, SingleInstance.StopLegacy);
+        if (instance == null) return;
+        Instance = instance;
         AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 }

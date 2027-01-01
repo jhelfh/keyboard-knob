@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -39,6 +40,7 @@ internal static class Program
                 if (args is ["--readme-preview", var readmeFile]) { SavePreview(store, readmeFile, readme: true); return 0; }
                 if (args is ["--sakura-preview", var sakuraFile]) { SavePreview(store, sakuraFile, readme: true, sakura: true); return 0; }
                 TestPresses();
+                TestSingleInstance();
                 TestConsumerInput(store);
                 TestPresets(directory);
                 TestUserPresets(directory);
@@ -47,10 +49,59 @@ internal static class Program
                 TestEditor(store);
             }
             finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
-            Console.WriteLine("PASS: theme preview, swatches, color picker, font selection, cancellation, reset and persistence; built-in and personal presets, portable profile relocation, gestures, local program launch, capture, target selection, localization and profiles.");
+            Console.WriteLine("PASS: tray instance handoff; theme preview, light Sakura, swatches, color picker, fonts, cancellation, reset and persistence; presets, portable profiles, gestures, local program launch, capture, target selection and localization.");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    private static void TestSingleInstance()
+    {
+        var name = @"Local\KeyboardKnob.Smoke." + Guid.NewGuid().ToString("N");
+        var older = new Version(0, 4, 3, 0);
+        var same = new Version(0, 4, 4, 0);
+        var newer = new Version(0, 4, 5, 0);
+        var instance = SingleInstance.Start(name, same, background: true)!;
+        try
+        {
+            bool Launch(Version version, bool background) =>
+                Task.Run(() =>
+                {
+                    using var next = SingleInstance.Start(name, version, background);
+                    return next != null;
+                }).GetAwaiter().GetResult();
+
+            Check(!Launch(newer, background: true) && !instance.ShowRequest.WaitOne(0) && !instance.ExitRequest.WaitOne(0),
+                "a background launch neither replaces nor shows the current instance");
+            Check(!Launch(same, background: false) && instance.ShowRequest.WaitOne(0) && !instance.ExitRequest.WaitOne(0),
+                "the same version shows the existing window");
+            Check(!Launch(older, background: false) && instance.ShowRequest.WaitOne(0) && !instance.ExitRequest.WaitOne(0),
+                "an older version cannot replace the running version");
+
+            var replacement = Task.Run(() =>
+            {
+                using var next = SingleInstance.Start(name, newer, background: false);
+                return next != null;
+            });
+            Check(instance.ExitRequest.WaitOne(TimeSpan.FromSeconds(5)), "a newer version requests shutdown");
+            Check(!replacement.IsCompleted, "the newer version waits for the old instance to release input");
+            instance.Dispose();
+            instance = null!;
+            Check(replacement.GetAwaiter().GetResult(), "the newer version becomes the sole instance");
+        }
+        finally { instance?.Dispose(); }
+
+        using var legacy = new Mutex(true, name);
+        using var legacyFound = new ManualResetEventSlim();
+        var upgrade = Task.Run(() =>
+        {
+            using var next = SingleInstance.Start(name, same, background: false,
+                stopLegacy: version => { legacyFound.Set(); return version == same; });
+            return next != null;
+        });
+        var detected = legacyFound.Wait(TimeSpan.FromSeconds(5));
+        legacy.ReleaseMutex();
+        Check(detected && upgrade.GetAwaiter().GetResult(), "legacy handoff waits for the pre-protocol instance to exit");
     }
 
     private static void TestPresses()
@@ -78,6 +129,11 @@ internal static class Program
 
     private static void TestConsumerInput(ProfileStore store)
     {
+        Check(MediaCommandProbe.Decode(new nint(8 << 16)) == 0xAD &&
+            MediaCommandProbe.Decode(unchecked(new nint((int)0x800A0000))) == 0xAF &&
+            MediaCommandProbe.Decode(new nint(4 << 16)) == 0, "diagnostics map media app commands and ignore other commands");
+        var collections = MediaCommandProbe.Collections();
+        Check(collections.All(line => !line.Contains('#') && !line.Contains('\\')), "HID inventory excludes paths and device instance IDs");
         var input = new ConsumerInput();
         Check(input.Update(1, 1, [0xE2]).SequenceEqual(new[] { ((ushort)0xAD, true) }), "stock HID Mute yields a key down");
         Check(input.Update(1, 1, [0xE2]).Length == 0, "holding Mute does not create repeats");
@@ -105,6 +161,7 @@ internal static class Program
 
         using var hotkeys = new GlobalHotkeys(_ => { });
         using var receiver = new RawConsumerInput(hotkeys.Window, background: true, (_, _) => { });
+        using var probe = new MediaCommandProbe(hotkeys.Window, (_, _) => { });
     }
 
     private static void TestCustomLaunch(string directory)
@@ -353,30 +410,35 @@ internal static class Program
         dialog = Open();
         Part<ComboBox>(dialog, "ThemePicker").SelectedIndex = 4;
         Dispatcher.UIThread.RunJobs();
-        var left = window.FindControl<SakuraArt>("LeftDecoration")!;
-        var right = window.FindControl<SakuraArt>("RightDecoration")!;
-        Check(left.IsVisible && right.IsVisible && !left.Alternate && right.Alternate &&
-            !left.IsHitTestVisible && !right.IsHitTestVisible, "Sakura shows a full image and a passive close-up");
-        Check(left.FindControl<Image>("FullArtwork")?.Source != null && right.FindControl<Image>("CloseupArtwork")?.Source != null &&
-            window.FindControl<HyperlinkButton>("SakuraCredit") is { IsVisible: true, NavigateUri.Host: "creativecommons.org" },
-            "both Miku views load and show a clickable license credit");
+        Check(Part<ColorPicker>(dialog, "ThemeColorPicker").Color == Color.Parse("#B49AFF"),
+            "changing to Sakura preserves a custom accent");
+        Click(dialog, "ThemeDefaultAccent");
+        Check(window.ActualThemeVariant == ThemeVariant.Light && dialog.ActualThemeVariant == ThemeVariant.Light &&
+            ((ISolidColorBrush)window.Background!).Color == Color.Parse("#FFF0F6") &&
+            Part<ColorPicker>(dialog, "ThemeColorPicker").Color == Color.Parse("#A63469"),
+            "Sakura previews a light pink palette and rose accent in both windows");
+        var sakuraAccent = ((ISolidColorBrush)window.Resources["KnobAccent"]!).Color;
+        var sakuraPanel = ((ISolidColorBrush)window.Resources["KnobPanel"]!).Color;
+        Check(Appearance.Contrast(sakuraAccent, sakuraPanel) >= 4.5, "Sakura section labels remain readable");
+        Check(!window.GetVisualDescendants().OfType<Image>().Any() &&
+            !AssetLoader.Exists(new Uri("avares://KeyboardKnob.Desktop/Assets/SakuraMiku.jpg")),
+            "the character and its embedded asset are gone");
         Click(dialog, "ThemeApply");
         window.Width = 680;
         WaitUntil(() => window.Bounds.Width < 700);
-        Check(!left.IsVisible && !right.IsVisible && !window.FindControl<HyperlinkButton>("SakuraCredit")!.IsVisible &&
-            ((ISolidColorBrush)window.Background!).Color == Color.Parse("#240F23"),
-            "narrow editor keeps Sakura colors but hides the portraits");
+        Check(((ISolidColorBrush)window.Background!).Color == Color.Parse("#FFF0F6"),
+            "narrow editor keeps the light Sakura colors");
         window.Width = 848;
         WaitUntil(() => window.Bounds.Width > 840);
-        Check(left.IsVisible && right.IsVisible, "widening editor restores portraits");
         var sakura = new MainWindow(actions, store);
-        Check(sakura.FindControl<SakuraArt>("RightDecoration")!.IsVisible, "Sakura portraits restore on new editor");
+        Check(sakura.RequestedThemeVariant == ThemeVariant.Light &&
+            ((ISolidColorBrush)sakura.Background!).Color == Color.Parse("#FFF0F6"), "Sakura persists in a new editor");
         sakura.Close();
 
         dialog = Open();
         Click(dialog, "ThemeReset");
-        Check(((ISolidColorBrush)window.Background!).Color == original && window.FontFamily.Name != "Verdana" && !left.IsVisible && !right.IsVisible,
-            "reset previews original green and font without portraits");
+        Check(((ISolidColorBrush)window.Background!).Color == original && window.FontFamily.Name != "Verdana",
+            "reset previews original green and font");
         Click(dialog, "ThemeApply");
         Check(window.ActualThemeVariant == ThemeVariant.Dark && File.ReadAllText(themePath).Contains("null"), "reset clears the custom accent");
         File.WriteAllText(themePath, """{"Theme":4,"Accent":"#F8798B"}""");

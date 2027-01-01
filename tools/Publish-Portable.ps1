@@ -62,12 +62,14 @@ try {
     }
 
     Copy-Item -LiteralPath (Join-Path $publish 'KeyboardKnob.Desktop.exe') -Destination $package
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Knob-Diagnostics.cmd') -Destination $package
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination $package
     Compress-Archive -Path (Join-Path $package '*') -DestinationPath $stagedArchive
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $entries = [IO.Compression.ZipFile]::OpenRead($stagedArchive)
     try {
         if ($entries.Entries.FullName -notcontains 'KeyboardKnob.Desktop.exe' -or
+            $entries.Entries.FullName -notcontains 'Knob-Diagnostics.cmd' -or
             ($entries.Entries.FullName | Where-Object { $_ -match '(?i)(^|[/\\])(data|profile\.json|language\.txt|presets\.json|theme\.json)([/\\]|$)' })) {
             throw 'Unexpected content in the portable archive.'
         }

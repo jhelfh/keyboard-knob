@@ -14,7 +14,6 @@ public sealed partial class MainWindow : Window
     private readonly ProfileStore _store;
     private KnobProfile _profile = new();
     private Appearance _appearance = new();
-    private bool _sakura;
     private Locale _locale = new(UiLanguage.Russian);
     private UiMessage _status = new(TextId.Ready), _readout = new(TextId.NoSignal);
     private BackgroundStatus _backgroundStatus = new(BackgroundState.Incomplete);
@@ -56,7 +55,6 @@ public sealed partial class MainWindow : Window
         try { _appearance = _store.LoadAppearance(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus(TextId.ThemeError, ex.Message); }
         ApplyAppearance(_appearance);
-        SizeChanged += (_, e) => UpdateSakuraArt(e.NewSize.Width);
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -259,19 +257,7 @@ public sealed partial class MainWindow : Window
         finally { ApplyAppearance(_appearance); }
     }
 
-    private void ApplyAppearance(Appearance appearance)
-    {
-        appearance.Apply(this);
-        _sakura = appearance.Theme == ThemeKind.Sakura;
-        UpdateSakuraArt(Bounds.Width > 0 ? Bounds.Width : Width);
-    }
-
-    private void UpdateSakuraArt(double width)
-    {
-        // The middle column keeps at least as much room as the normal editor requires.
-        LeftDecoration.IsVisible = RightDecoration.IsVisible = _sakura && width >= MinWidth + LeftDecoration.Width + RightDecoration.Width;
-        SakuraCredit.IsVisible = LeftDecoration.IsVisible;
-    }
+    private void ApplyAppearance(Appearance appearance) => appearance.Apply(this);
 
     private Task<T> ShowThemedDialog<T>(Window dialog)
     {

@@ -41,13 +41,17 @@ To make your own preset, set the five action rows and click **Save as Preset**. 
 
 ## Appearance
 
-Select **Theme** next to RU/EN to preview Terminal Green, Graphite, Light, Amber Terminal, or Sakura. Sakura pairs a pink palette with official Hatsune Miku artwork displayed in two side panels, which hide in narrow windows. The artwork is noncommercial and is [licensed separately](THIRD-PARTY-NOTICES.md#sakura-artwork) from the MIT-licensed code. Pick an accent from the swatches or open the color picker for more shades. Choose an interface font or keep the theme default. **Apply** saves your choices in `data/theme.json`, independently of the knob profile. **Cancel** restores the previously saved appearance, and **Reset** previews the original green terminal style.
+Select **Theme** next to RU/EN to preview Terminal Green, Graphite, Light, Amber Terminal, or Sakura. Sakura uses a light pink palette with darker rose accents and no artwork. Pick an accent from the swatches or open the color picker for more shades. Choose an interface font or keep the theme default. **Apply** saves your choices in `data/theme.json`, independently of the knob profile. **Cancel** restores the previously saved appearance, and **Reset** previews the original green terminal style.
+
+## Diagnose an undetected knob
+
+Exit Keyboard Knob from the tray, then run **Knob-Diagnostics.cmd** from the extracted portable folder. Click **Start**, press the knob once, and turn one notch each way without switching windows. Then click **Stop** and **Copy**. Include your keyboard model and connection mode with the report. Diagnostics only records media-control events and HID collection model IDs; it does not record typed keys, serial numbers, or your profile, and does not send anything automatically.
 
 ## Portable data and startup
 
 Settings and personal presets are stored in `data/` next to the executable. Click **Data Folder** to open it. Copy the executable and `data/` together if you want to bring your own settings to another writable folder. If you're sharing the app with someone else, give them the clean release ZIP, not your personal `data/` folder. Scripts kept inside `data/` use relative paths; external files keep their absolute paths. On a new machine, you may need to select the target or recalibrate the keyboard.
 
-To start at sign-in, press `Win+R`, enter `shell:startup`, and add a shortcut whose target is `"C:\Path\To\KeyboardKnob.Desktop.exe" --background`. The flag starts the tray app without opening the editor. If you move the folder later, update the shortcut path. Starting the executable normally while it is already running reopens the existing window.
+To start at sign-in, press `Win+R`, enter `shell:startup`, and add a shortcut whose target is `"C:\Path\To\KeyboardKnob.Desktop.exe" --background`. The flag starts the tray app without opening the editor. If you move the folder later, update the shortcut path. Launching the same or an older version normally reopens the running window. Launching a newer version normally replaces the tray instance, including v0.4.3 with its original executable name. Background launches never replace a running instance. Settings stay in their portable folder; save any pending profile edits before upgrading.
 
 ## Build from source
 

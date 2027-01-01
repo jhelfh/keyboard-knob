@@ -11,12 +11,14 @@ internal sealed class RawKeyboard : IDisposable
     private readonly Dictionary<nint, string> _devices = new();
     private readonly HashSet<(nint, ushort, ushort)> _pressed = new();
     private readonly Action<KnobSignal> _onSignal;
+    private readonly Func<ushort, bool> _accept;
     private bool _disposed;
 
-    public RawKeyboard(nint window, Action<KnobSignal> onSignal)
+    public RawKeyboard(nint window, Action<KnobSignal> onSignal, Func<ushort, bool>? accept = null)
     {
         _window = window;
         _onSignal = onSignal;
+        _accept = accept ?? KnobSignal.IsSupportedKey;
         _callback = OnMessage;
         if (!SetWindowSubclass(window, _callback, 1, 0))
             throw new InvalidOperationException("Could not attach the keyboard calibration window.");
@@ -56,7 +58,7 @@ internal sealed class RawKeyboard : IDisposable
             var ext = (ushort)(key.Flags & 6);
             var identity = (header.Device, key.VKey, ext);
             if ((key.Flags & 1) != 0) { _pressed.Remove(identity); return; }
-            if (!KnobSignal.IsSupportedKey(key.VKey) || !_pressed.Add(identity)) return;
+            if (!_accept(key.VKey) || !_pressed.Add(identity)) return;
             var device = DeviceName(header.Device);
             if (device != null) _onSignal(new KnobSignal(key.VKey, key.MakeCode, ext, device));
         }

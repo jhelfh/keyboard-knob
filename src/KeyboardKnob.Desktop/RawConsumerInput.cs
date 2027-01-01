@@ -17,15 +17,18 @@ internal sealed class RawConsumerInput : IDisposable
     private readonly SubclassProc _callback;
     private readonly Action<KnobSignal, bool> _onEdge;
     private readonly Action<string>? _onDisconnect;
+    private readonly Action<string>? _probe;
     private readonly ConsumerInput _edges = new();
     private readonly Dictionary<nint, DeviceInfo> _devices = new();
     private bool _disposed;
 
-    public RawConsumerInput(nint window, bool background, Action<KnobSignal, bool> onEdge, Action<string>? onDisconnect = null)
+    public RawConsumerInput(nint window, bool background, Action<KnobSignal, bool> onEdge, Action<string>? onDisconnect = null,
+        Action<string>? probe = null)
     {
         _window = window;
         _onEdge = onEdge;
         _onDisconnect = onDisconnect;
+        _probe = probe;
         _callback = WndProc;
         if (!SetWindowSubclass(window, _callback, SubclassId, 0))
             throw new InvalidOperationException("Could not attach the HID consumer input handler.");
@@ -70,20 +73,28 @@ internal sealed class RawConsumerInput : IDisposable
         {
             if (GetRawInputData(input, RidInput, buffer, ref bytes, HeaderSize) != bytes) return;
             var header = Marshal.PtrToStructure<RawHeader>(buffer);
-            if (header.Type != 2 || header.Device == 0 || header.Size != bytes) return;
+            if (header.Type != 2) return;
+            if (header.Device == 0 || header.Size != bytes) { _probe?.Invoke("RAW HID: invalid header"); return; }
             var hid = buffer + (int)HeaderSize;
             var reportLength = Marshal.ReadInt32(hid);
             var reportCount = Marshal.ReadInt32(hid, 4);
             if (reportLength <= 0 || reportCount <= 0 ||
-                (long)reportLength * reportCount > bytes - HeaderSize - 8) return;
+                (long)reportLength * reportCount > bytes - HeaderSize - 8)
+            { _probe?.Invoke("RAW HID: invalid report length/count"); return; }
+            _probe?.Invoke($"RAW HID: {reportCount} report(s), length {reportLength}");
             var device = GetDevice(header.Device);
-            if (device == null) return;
+            if (device == null) { _probe?.Invoke("RAW HID: device descriptor or button usages unavailable"); return; }
             for (var i = 0; i < reportCount && !_disposed; i++)
             {
                 var report = hid + 8 + i * reportLength;
                 var count = (uint)device.Usages.Length;
-                if (HidP_GetUsages(0, ConsumerPage, 0, device.Usages, ref count, device.PreparsedData, report,
-                        (uint)reportLength) != HidpSuccess || count > device.Usages.Length) continue;
+                var result = HidP_GetUsages(0, ConsumerPage, 0, device.Usages, ref count, device.PreparsedData, report, (uint)reportLength);
+                if (result != HidpSuccess || count > device.Usages.Length)
+                {
+                    _probe?.Invoke($"HID parser: status 0x{result:X8}");
+                    continue;
+                }
+                _probe?.Invoke($"HID parser: {count} active usage(s), report ID {Marshal.ReadByte(report):X2}");
                 foreach (var (key, down) in _edges.Update(header.Device, Marshal.ReadByte(report), device.Usages.AsSpan(0, (int)count)))
                 {
                     if (_disposed) break;

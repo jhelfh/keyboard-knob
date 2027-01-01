@@ -18,7 +18,7 @@ public sealed partial class App : Application
     private TrayIcon? _tray;
     private WindowIcon? _icon;
     private NativeMenuItem? _open, _pause, _exit;
-    private RegisteredWaitHandle? _showWait;
+    private RegisteredWaitHandle? _showWait, _exitWait;
     private BackgroundStatus _status = new(BackgroundState.Incomplete);
     private bool _exiting;
 
@@ -28,6 +28,13 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            if (Program.DiagnoseKnob)
+            {
+                desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                desktop.MainWindow = new KnobDiagnosticWindow { Icon = LoadIcon() };
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
             _desktop = desktop;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.Exit += (_, _) => Cleanup();
@@ -35,9 +42,13 @@ public sealed partial class App : Application
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
             CreateTray();
-            if (Program.ShowRequest is { } request)
-                _showWait = ThreadPool.RegisterWaitForSingleObject(request,
+            if (Program.Instance is { } instance)
+            {
+                _showWait = ThreadPool.RegisterWaitForSingleObject(instance.ShowRequest,
                     (_, _) => Dispatcher.UIThread.Post(ShowEditor), null, Timeout.Infinite, executeOnlyOnce: false);
+                _exitWait = ThreadPool.RegisterWaitForSingleObject(instance.ExitRequest,
+                    (_, _) => Dispatcher.UIThread.Post(Exit), null, Timeout.Infinite, executeOnlyOnce: true);
+            }
 
             try
             {
@@ -97,7 +108,7 @@ public sealed partial class App : Application
             if (_background is { } bg) bg.SetEnabled(bg.Status.State == BackgroundState.Paused);
             UpdateTray();
         };
-        _exit.Click += (_, _) => { _exiting = true; _desktop?.Shutdown(); };
+        _exit.Click += (_, _) => Exit();
         var menu = new NativeMenu();
         menu.Add(_open);
         menu.Add(_pause);
@@ -125,10 +136,18 @@ public sealed partial class App : Application
         _exit.Header = _locale.Get(TextId.TrayExit);
     }
 
+    private void Exit()
+    {
+        if (_exiting) return;
+        _exiting = true;
+        _desktop?.Shutdown();
+    }
+
     private void Cleanup()
     {
         _exiting = true;
         _showWait?.Unregister(null);
+        _exitWait?.Unregister(null);
         _background?.Dispose();
         _tray?.Dispose();
     }

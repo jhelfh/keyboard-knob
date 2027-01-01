@@ -1,6 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:knob="using:KeyboardKnob"
         x:Class="KeyboardKnob.MainWindow" Title="KEYBOARD KNOB // CONFIGURATOR"
         Width="848" Height="750" MinWidth="615" MinHeight="500"
         WindowStartupLocation="CenterScreen" FontSize="14">
@@ -49,12 +48,10 @@
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*,Auto">
-    <knob:SakuraArt x:Name="LeftDecoration" IsVisible="False" IsHitTestVisible="False" Width="108" VerticalAlignment="Center" />
-    <knob:SakuraArt x:Name="RightDecoration" Grid.Column="2" Alternate="True" IsVisible="False" IsHitTestVisible="False" Width="108" VerticalAlignment="Center" />
-    <ScrollViewer Grid.Row="0" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="25,18,25,14" Spacing="11">
-        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
           <TextBlock Grid.Row="0" x:Name="HeaderText" Classes="dim" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Top">
             <Border Background="{DynamicResource KnobTag}" Padding="7,3" VerticalAlignment="Center">
@@ -66,10 +63,6 @@
           </StackPanel>
           <TextBlock Grid.Row="1" Text="KEYBOARD KNOB_" FontSize="34" FontWeight="Bold" Foreground="{DynamicResource KnobAccent}" Margin="0,2,0,0" />
           <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="SubtitleText" Classes="dim" TextWrapping="Wrap" />
-          <HyperlinkButton Grid.Row="3" Grid.ColumnSpan="2" x:Name="SakuraCredit" IsVisible="False"
-                           FontSize="11" Margin="0,3,0,0" Padding="0,2" Foreground="{DynamicResource KnobDim}"
-                           NavigateUri="https://creativecommons.org/licenses/by-nc/3.0/"
-                           Content="Hatsune Miku by Crypton Future Media, INC. 2007 | CC BY-NC 3.0" />
         </Grid>
 
         <Border Classes="panel">
@@ -137,7 +130,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource KnobFooter}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource KnobBorder}" Padding="25,9">
+    <Border Grid.Row="1" Background="{DynamicResource KnobFooter}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource KnobBorder}" Padding="25,9">
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
         <TextBlock x:Name="BackgroundStatusText" AutomationProperties.AutomationId="BackgroundStatusText" Classes="dim" TextWrapping="Wrap" />
         <TextBlock Grid.Row="1" x:Name="StatusText" Text="[ READY ]" TextWrapping="Wrap" VerticalAlignment="Center" />

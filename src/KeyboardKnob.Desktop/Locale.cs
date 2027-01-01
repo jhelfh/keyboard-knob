@@ -98,7 +98,7 @@ internal sealed class Locale(UiLanguage language)
         [TextId.ThemeGraphite] = ("Graphite (dark)", "Графит (тёмная)"),
         [TextId.ThemeLight] = ("Light", "Светлая"),
         [TextId.ThemeAmber] = ("Amber Terminal", "Янтарный терминал"),
-        [TextId.ThemeSakura] = ("Sakura (pink)", "Сакура (розовая)"),
+        [TextId.ThemeSakura] = ("Sakura (light pink)", "Сакура (светло-розовая)"),
         [TextId.ThemeAccent] = ("Accent color", "Цвет акцента"),
         [TextId.ThemeFont] = ("Interface font", "Шрифт интерфейса"),
         [TextId.ThemeFontDefault] = ("Theme default", "Шрифт темы"),

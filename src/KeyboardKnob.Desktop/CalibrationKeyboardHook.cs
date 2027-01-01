@@ -11,14 +11,16 @@ internal sealed class CalibrationKeyboardHook : IDisposable
     private const uint FlagExtended = 1, FlagInjected = 0x10;
     private readonly nint _window;
     private readonly Func<KnobSignal, bool> _onSignal;
+    private readonly Func<ushort, bool> _accept;
     private readonly HookProc _proc;
     private nint _hook;
     private bool _queued;
 
-    public CalibrationKeyboardHook(nint window, Func<KnobSignal, bool> onSignal)
+    public CalibrationKeyboardHook(nint window, Func<KnobSignal, bool> onSignal, Func<ushort, bool>? accept = null)
     {
         _window = window;
         _onSignal = onSignal;
+        _accept = accept ?? KnobSignal.IsSupportedKey;
         _proc = Observe;
         _hook = SetWindowsHookEx(WhKeyboardLl, _proc, GetModuleHandle(null), 0);
         if (_hook == 0)
@@ -32,7 +34,7 @@ internal sealed class CalibrationKeyboardHook : IDisposable
             var input = Marshal.PtrToStructure<KeyData>(data);
             var key = (ushort)input.VirtualKey;
             // Treat only the keys this milestone can represent. Do not retain or record other input.
-            if ((input.Flags & FlagInjected) == 0 && KnobSignal.IsSupportedKey(key))
+            if ((input.Flags & FlagInjected) == 0 && _accept(key))
             {
                 _queued = true;
                 var signal = new KnobSignal(key, (ushort)input.ScanCode, (ushort)((input.Flags & FlagExtended) != 0 ? 2 : 0), "");

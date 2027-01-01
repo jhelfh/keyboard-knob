@@ -12,9 +12,3 @@ Keyboard Knob's own source is distributed under the [MIT License](LICENSE). Its 
 | Tmds.DBus | [Tmds.DBus MIT license](https://raw.githubusercontent.com/tmds/Tmds.DBus/8cb04f66c330b64244e996ff68f685f27f7381a0/COPYING) |
 | .NET runtime | `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT` from the actual [Windows x64 .NET runtime package](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64) used to build the release |
 | Windows SDK .NET projections and C#/WinRT | [Windows SDK package terms](https://aka.ms/WinSDKLicenseURL) and [C#/WinRT MIT license](https://raw.githubusercontent.com/microsoft/CsWinRT/master/LICENSE) |
-
-## Sakura artwork
-
-**Hatsune Miku** by **Crypton Future Media, INC. 2007** is licensed under a [Creative Commons Attribution-NonCommercial 3.0 Unported License](https://creativecommons.org/licenses/by-nc/3.0/). Based on a work at [piapro.net/license](https://piapro.net/license); see [Crypton's creator page](https://piapro.net/intl/en_for_creators.html) and the [official illustration](https://piapro.net/intl/images/popup_miku.jpg).
-
-The original JPEG is bundled unchanged; the app scales it and displays a close-up on the right. The artwork is not covered by the app's MIT license. The MIT license for the code does not grant commercial rights to this artwork.
